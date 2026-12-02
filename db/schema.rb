@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_22_150100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_02_150000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -145,6 +145,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_22_150100) do
     t.index ["chat_id", "telegram_message_id"], name: "index_release_shares_on_chat_id_and_telegram_message_id", unique: true
     t.index ["release_id"], name: "index_release_shares_on_release_id"
     t.index ["user_id"], name: "index_release_shares_on_user_id"
+  end
+
+  create_table "release_skips", force: :cascade do |t|
+    t.bigint "chat_id", null: false
+    t.bigint "user_id", null: false
+    t.bigint "release_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["chat_id", "user_id", "release_id"], name: "index_release_skips_on_chat_id_and_user_id_and_release_id", unique: true
+    t.index ["release_id"], name: "index_release_skips_on_release_id"
+    t.index ["user_id"], name: "index_release_skips_on_user_id"
   end
 
   create_table "releases", force: :cascade do |t|
@@ -387,6 +398,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_22_150100) do
   add_foreign_key "release_shares", "chats"
   add_foreign_key "release_shares", "releases"
   add_foreign_key "release_shares", "users"
+  add_foreign_key "release_skips", "chats"
+  add_foreign_key "release_skips", "releases"
+  add_foreign_key "release_skips", "users"
   add_foreign_key "releases", "releases", column: "merged_into_id"
   add_foreign_key "review_messages", "release_shares"
   add_foreign_key "review_messages", "reviews"

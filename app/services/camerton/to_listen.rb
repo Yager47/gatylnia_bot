@@ -6,13 +6,15 @@ module Camerton
   # and only a Discogs genre or style (Release.with_genre). A release is
   # either shared in the chat, by its latest share, or only in another
   # member's ratings import (RatingsImport), by when it was last scored.
+  # Releases the member skipped (ReleaseSkipper) are left out too. On their
+  # own list, the member also sees how many skips they have left this month.
   # Like the daily digest, the member's own releases (ReleaseOwners: the ones
   # they brought to the chat first, not re-shares) are left out and a reply
   # that wasn't a review doesn't count. Each release links to its latest
   # share (or YouTube Music when that has no link, or it was never shared),
   # as in the digest, so the text is Telegram HTML. Seven queries however
   # many releases the chat has (one for pseudonyms; one fewer with no
-  # imports), plus one when a genre finds nothing.
+  # imports), plus one when a genre finds nothing and one for the skips left.
   class ToListen
     SHOWN = 10
     KIND_LABELS = { "album" => "альбоми", "song" => "пісні" }.freeze
@@ -20,11 +22,13 @@ module Camerton
     KIND_NOT_FOUND = { "album" => "альбомів", "song" => "пісень" }.freeze
 
     # kind: "album" or "song"; genre: any text, matched as a substring.
-    def initialize(chat:, user:, kind: nil, genre: nil)
+    # show_skips: add how many skips the member has left (their own list).
+    def initialize(chat:, user:, kind: nil, genre: nil, show_skips: false)
       @chat = chat
       @user = user
       @kind = kind
       @genre = genre
+      @show_skips = show_skips
     end
 
     # Telegram HTML.
@@ -39,10 +43,16 @@ module Camerton
       total = pending.distinct.count(:release_id) + imported.distinct.count(:release_id)
       lines << "і ще #{total - SHOWN}" if total > SHOWN
 
-      [ "🎧 Що ще послухати — #{name}#{filter_label}:", "", *lines ].join("\n")
+      [ "🎧 Що ще послухати — #{name}#{filter_label}:", "", *lines, *skips_left ].join("\n")
     end
 
     private
+
+    def skips_left
+      return [] unless @show_skips
+
+      [ "", "⏭ Пропусків лишилось цього місяця: #{ReleaseSkipper.left(chat: @chat, user: @user)}/#{ReleaseSkip::MONTHLY_LIMIT}" ]
+    end
 
     # A genre nobody shared or imported reads better as that than as "all scored".
     def nothing_left(name)
@@ -76,11 +86,13 @@ module Camerton
     end
 
     # The chat's shares of releases the member neither owns (ReleaseOwners:
-    # brought to the chat first) nor scored, within the filters.
+    # brought to the chat first), scored nor skipped, within the filters.
+    # Imported releases need no skip check: only a shared one can be skipped.
     def pending
       own = ReleaseOwners.release_ids(@chat, @user)
+      skipped = ReleaseSkip.where(chat: @chat, user: @user).select(:release_id)
 
-      shares = @chat.release_shares.where.not(release_id: own).where.not(release_id: scored)
+      shares = @chat.release_shares.where.not(release_id: own).where.not(release_id: scored).where.not(release_id: skipped)
       shares = shares.where(release_id: matching_releases.select(:id)) if @kind || @genre
       shares
     end

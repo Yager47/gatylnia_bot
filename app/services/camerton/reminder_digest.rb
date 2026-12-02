@@ -9,8 +9,9 @@ module Camerton
   #   🎵 Queen — Bohemian Rhapsody
   #   💿 Eminem — Revival
   # Nobody is reminded of their own release (ReleaseOwners: the one they
-  # brought to the chat first; a re-share isn't theirs), and a reply that wasn't
-  # a review doesn't count as one. Eight queries however many members and
+  # brought to the chat first; a re-share isn't theirs) or of one they
+  # skipped (ReleaseSkipper), and a reply that wasn't a review doesn't count
+  # as one. Nine queries however many members and
   # releases there are, pseudonyms included (one fewer with no imports).
   class ReminderDigest
     WINDOW = 7.days
@@ -67,11 +68,14 @@ module Camerton
       release_ids = fresh.keys
       owners = ReleaseOwners.pairs(@chat, release_ids)
       reviewed = Review.where(chat: @chat, release_id: release_ids).where.not(score: nil).pluck(:release_id, :user_id).to_set
+      skipped = ReleaseSkip.where(chat: @chat, release_id: release_ids).pluck(:release_id, :user_id).to_set
+      # [release_id, user_id] pairs nobody should be reminded of.
+      done = owners | reviewed | skipped
       newest_first = fresh.sort_by { |release_id, (at, _)| [ at, release_id ] }.reverse
 
       @chat.users.order(:id).filter_map do |member|
         pending = newest_first.filter_map do |release_id, (_, link)|
-          link unless owners.include?([ release_id, member.id ]) || reviewed.include?([ release_id, member.id ])
+          link unless done.include?([ release_id, member.id ])
         end
         [ member, pending ] if pending.any?
       end

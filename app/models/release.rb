@@ -1,6 +1,7 @@
 class Release < ApplicationRecord
   has_many :shares, class_name: "ReleaseShare", dependent: :restrict_with_exception
   has_many :reviews, dependent: :restrict_with_exception
+  has_many :skips, class_name: "ReleaseSkip", dependent: :restrict_with_exception
 
   # Set when another link turned out to be the same song or album
   # (Camerton::ReleaseMerge): this row then only maps its link to that one.
