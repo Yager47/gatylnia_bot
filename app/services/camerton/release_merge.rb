@@ -3,35 +3,17 @@ module Camerton
   # video) are one release. Once a release is resolved, it merges into the
   # oldest other release of the same kind, artist and title (ignoring case
   # and surrounding spaces): its shares and reviews move there, and it stays
-  # behind only to map its link (merged_into). A remaster, a dated remix or
-  # a deluxe edition of the album is the same release: "Revolver (Remastered
-  # 2009)", "Let It Be (2021 Mix)" and "Exciter (Deluxe)" match "Revolver",
-  # "Let It Be" and "Exciter", and so does a cut of the same recording:
-  # "(Single Version)", "(Radio Edit)", "(Mono)", "(2011 Version)". "(Some
-  # DJ Mix)", "(Live Version)" or "(Acoustic Version)" stays a release of
-  # its own.
+  # behind only to map its link (merged_into). Edition notes don't count
+  # (EditionNotes): "Revolver (Remastered 2009)" and "Penny Lane (Single
+  # Version)" match "Revolver" and "Penny Lane", while "(Some DJ Mix)" or
+  # "(Live Version)" stays a release of its own.
   #
   # A member who reviewed both keeps one review: the messages are joined and
   # the review is re-scored from all of them, silently.
   class ReleaseMerge
-    # A trailing "(…)", "[…]" or " - …" note on a title.
-    TITLE_NOTE = /\s*(?:\((?<note>[^()]*)\)|\[(?<note>[^\[\]]*)\]|\s-\s(?<note>[^-]+))\z/
-    # Notes that only mark another edition.
-    EDITION_NOTE = /\A(?:
-      (?:\d{4}\s+)?(?:digital(?:ly)?\s+)?remaster(?:ed)?(?:\s+\d{4})?(?:\s+(?:version|edition))? # Remastered 2009, 2009 Remaster
-      | \d{4}\s+(?:re-?)?mix                                                                     # 2021 Mix, 2021 Remix
-      | (?:\d{4}\s+|\d+(?:st|nd|rd|th)\s+anniversary\s+)?(?:super\s+)?deluxe(?:\s+(?:edition|version))? # Deluxe, 50th Anniversary Super Deluxe Edition
-      | (?:album|single|radio|original|mono|stereo|explicit|clean)(?:\s+(?:version|edit|mix))?   # Single Version, Radio Edit, Original Mix, Mono
-      | (?:\d{4}\s+version|version\s+\d{4})                                                      # 2011 Version, Version 2011
-    )\z/xi
-
-    # The title without edition notes, for comparing.
+    # The title without edition notes (EditionNotes), for comparing.
     def self.base_title(title)
-      title = title.to_s.strip
-      while (match = TITLE_NOTE.match(title)) && EDITION_NOTE.match?(match[:note].strip)
-        title = match.pre_match.strip
-      end
-      title.downcase
+      EditionNotes.strip(title).downcase
     end
 
     def initialize(release)

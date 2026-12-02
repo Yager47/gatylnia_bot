@@ -98,4 +98,29 @@ namespace :camerton do
 
     puts "#{dry_run ? 'DRY RUN, nothing written' : 'Done'}: #{merged} releases #{dry_run ? "to merge" : "merged"}"
   end
+
+  # Drops edition notes ("(2022 Remaster)", "(Single Version)") from the
+  # titles of releases resolved before ReleaseResolver dropped them. Run
+  # merge_duplicate_releases too: it already ignores these notes, so the
+  # order doesn't matter. Dry run unless DRY_RUN=0.
+  #
+  #   bin/rails camerton:strip_edition_notes DRY_RUN=0
+  desc "Drop edition notes from Camerton release titles"
+  task strip_edition_notes: :environment do
+    dry_run = ENV.fetch("DRY_RUN", "1") != "0"
+    renamed = 0
+
+    # Only titles ending in a note can change.
+    Release.where("title ~ ?", '[)\]]\s*$|\s-\s').find_each do |release|
+      old_title = release.title
+      title = Camerton::EditionNotes.strip(old_title)
+      next if title == old_title
+
+      release.update!(title: title) unless dry_run
+      renamed += 1
+      puts "#{release.id}: #{old_title} → #{title}"
+    end
+
+    puts "#{dry_run ? 'DRY RUN, nothing written' : 'Done'}: #{renamed} titles #{dry_run ? "to rename" : "renamed"}"
+  end
 end

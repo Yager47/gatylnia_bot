@@ -1,5 +1,6 @@
 module Camerton
-  # Fills in a pending release's artist and title from its platform, then
+  # Fills in a pending release's artist and title from its platform (the
+  # title without edition notes such as "(2022 Remaster)"), then
   # merges it into another release of the same name, if there is one
   # (ReleaseMerge): its shares then belong to that release.
   class ReleaseResolver
@@ -20,7 +21,7 @@ module Camerton
       @release.update!(
         status: :resolved,
         artist: name.artist.presence,
-        title: name.title.presence || source.title,
+        title: EditionNotes.strip(name.title.presence || source.title),
         source_title: source.title,
         source_author: source.author
       )
