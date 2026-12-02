@@ -27,6 +27,16 @@ RSpec.describe Camerton::ReleaseMerge do
     expect(ScoreReviewJob).not_to have_been_enqueued
   end
 
+  it "moves skips to the original, keeping one when the member skipped both" do
+    moved = create(:release_skip, chat: chat, release: duplicate)
+    kept = create(:release_skip, chat: chat, release: original)
+    create(:release_skip, chat: chat, user: kept.user, release: duplicate)
+
+    merge
+
+    expect(ReleaseSkip.all).to contain_exactly(have_attributes(id: moved.id, release_id: original.id), kept)
+  end
+
   it "joins a member's two reviews into the original's and re-scores it silently" do
     kept = create(:review, chat: chat, release: original, score: 9)
     old_message = create(:review_message, review: kept)

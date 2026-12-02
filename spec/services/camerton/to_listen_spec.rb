@@ -80,6 +80,33 @@ RSpec.describe Camerton::ToListen do
     expect(to_listen).to include(%(<a href="https://t.me/c/1234567890/78">🎵 Artist — Imported</a>))
   end
 
+  describe "skips" do
+    it "leaves out releases the member skipped, and not other members' skips" do
+      skipped = shared("Skipped", at: 1.hour.ago)
+      shared("Kept", at: 2.hours.ago)
+      create(:release_skip, chat: chat, user: olya, release: skipped)
+      create(:release_skip, chat: chat, user: sharer, release: create(:release, :resolved))
+
+      expect(names).to eq([ "🎵 Artist — Kept" ])
+    end
+
+    it "shows the skips left this month only when asked to" do
+      shared("A", at: 1.hour.ago)
+      create(:release_skip, chat: chat, user: olya)
+
+      expect(to_listen(show_skips: true).lines.last(2).map(&:strip)).to eq([ "", "⏭ Пропусків лишилось цього місяця: 4/5" ])
+      expect(to_listen).not_to include("Пропусків")
+    end
+
+    it "adds one query for the skips left" do
+      shared("A", at: 1.hour.ago)
+      imported("B", at: 1.hour.ago)
+      olya
+
+      expect(count_queries { to_listen(show_skips: true) }).to eq(8)
+    end
+  end
+
   # Scored by `by` from a ratings file: never shared in the chat.
   def imported(title, at:, kind: :resolved, by: sharer, score: 7, genres: nil)
     release = create(:release, kind, status: :resolved, artist: "Artist", title: title, genres: genres)

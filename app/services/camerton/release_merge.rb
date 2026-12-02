@@ -2,7 +2,7 @@ module Camerton
   # Two links to the same song or album (another upload of it, a lyric
   # video) are one release. Once a release is resolved, it merges into the
   # oldest other release of the same kind, artist and title (ignoring case
-  # and surrounding spaces): its shares and reviews move there, and it stays
+  # and surrounding spaces): its shares, reviews and skips move there, and it stays
   # behind only to map its link (merged_into). Edition notes don't count
   # (EditionNotes): "Revolver (Remastered 2009)" and "Penny Lane (Single
   # Version)" match "Revolver" and "Penny Lane", while "(Some DJ Mix)" or
@@ -46,6 +46,7 @@ module Camerton
 
         @release.shares.update_all(release_id: found.id, updated_at: Time.current)
         to_rescore = move_reviews(found)
+        move_skips(found)
         @release.update!(merged_into: found)
         found
       end
@@ -71,6 +72,14 @@ module Camerton
           nil
         end
       end
+    end
+
+    # A member who skipped this release has skipped the one it merges into;
+    # one skip each, so a duplicate goes.
+    def move_skips(found)
+      kept = found.skips.select(:chat_id, :user_id)
+      @release.skips.where("(chat_id, user_id) IN (#{kept.to_sql})").delete_all
+      @release.skips.update_all(release_id: found.id, updated_at: Time.current)
     end
 
     def lock_name

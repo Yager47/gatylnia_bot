@@ -3,8 +3,8 @@ module Camerton
   # "альбоми"/"пісні", then "за тиждень/місяць/рік"), "оцінки" in reply to a
   # shared release, "критики", "камертони", "мій смак", "смак з @нік",
   # "що послухати [альбоми|пісні] [жанр] [@нік]" (or "шо послухати"),
-  # "жанри", and achievements: "ачівки" / "досягнення" and "мої ачівки" /
-  # "мої досягнення".
+  # "жанри", achievements: "ачівки" / "досягнення" and "мої ачівки" /
+  # "мої досягнення", and "пропусти" (SKIP) in reply to a shared release.
   class StatsCommand
     # Period word => [Time range method, label for the reply header]
     PERIODS = {
@@ -14,6 +14,8 @@ module Camerton
     }.freeze
 
     KINDS = { "альбоми" => "album", "пісні" => "song" }.freeze
+
+    SKIP = %w[пропусти пропускаю скіпаю скіп пропуск skip].freeze
 
     RANKING = /\A(топ|дно)(?: (#{KINDS.keys.join('|')}))?(?: за (#{PERIODS.keys.join('|')}))?\z/
     TASTE_MATCH = /\Aсмак з @(\w+)\z/
@@ -49,6 +51,7 @@ module Camerton
         when "жанри" then Genres.new(chat: @chat).text
         when "ачівки", "досягнення" then Achievements::Overview.new(chat: @chat).text
         when "мої ачівки", "мої досягнення" then Achievements::Personal.new(chat: @chat, user: @user).text
+        when *SKIP then ReleaseSkipper.new(chat: @chat, user: @user, reply_to_message: @reply_to_message).call
         end
       end
     end
@@ -73,7 +76,8 @@ module Camerton
       member = username ? find_member(username) : @user
       return "Не знайшов @#{username} у цьому чаті." unless member
 
-      Response::Html.new(text: ToListen.new(chat: @chat, user: member, kind: KINDS[kind], genre: genre&.strip).text)
+      list = ToListen.new(chat: @chat, user: member, kind: KINDS[kind], genre: genre&.strip, show_skips: member == @user)
+      Response::Html.new(text: list.text)
     end
 
     # Usernames are case-insensitive in Telegram; the command is lowercased.

@@ -66,6 +66,17 @@ RSpec.describe Camerton::ReminderDigest do
       expect(digest).not_to include("@petro")
     end
 
+    it "doesn't remind a member of a release they skipped" do
+      petro = member("Petro")
+      olya = member("Olya")
+      member("Ivan")
+      release = shared("Skipped", by: petro, message_id: 13)
+      create(:release_skip, chat: chat, user: olya, release: release)
+
+      expect(digest).to include("@ivan")
+      expect(digest).not_to include("@olya")
+    end
+
     it "reminds whoever re-shared a release someone had already scored from an import" do
       olya = member("Olya")
       petro = member("Petro")
@@ -140,7 +151,7 @@ RSpec.describe Camerton::ReminderDigest do
       3.times { |index| create(:review, chat: chat, release: create(:release, :resolved), user: sharer, score: 7, scored_at: now - index.hours) }
       chat.reload # drops the cached pseudonyms (Chat#member_names), as a new update would
 
-      expect(count_queries { digest }).to eq(queries_for_few).and eq(8)
+      expect(count_queries { digest }).to eq(queries_for_few).and eq(9)
     end
   end
 

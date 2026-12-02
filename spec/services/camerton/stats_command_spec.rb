@@ -57,6 +57,12 @@ RSpec.describe Camerton::StatsCommand do
       expect(ask("що послухати @olya").text).to start_with("🎧 Що ще послухати — Olya:")
     end
 
+    it "shows the skips left only on the asker's own list" do
+      olya
+      expect(ask("що послухати").text).to end_with("⏭ Пропусків лишилось цього місяця: 5/5")
+      expect(ask("що послухати @olya").text).not_to include("Пропусків")
+    end
+
     it "takes \"шо послухати\" as well" do
       olya
       expect(ask("шо послухати пісні @olya").text).to start_with("🎧 Що ще послухати — Olya (пісні):")
@@ -114,6 +120,17 @@ RSpec.describe Camerton::StatsCommand do
       dispatch(message_update(text: "@test_bot оцінки", message_id: 100, reply_to_message: { message_id: 42 }))
 
       expect(fake_telegram.sent_messages.sole[:text]).to start_with("🎵 Queen — Bohemian Rhapsody · пісня")
+      expect(Review.count).to eq(0)
+    end
+
+    it "skips a release replied to with пропусти or an alias, without storing it as feedback" do
+      %w[пропусти пропускаю скіпаю скіп пропуск SKIP].each_with_index do |word, index|
+        ReleaseSkip.delete_all
+        dispatch(message_update(update_id: index + 1, text: "@test_bot #{word}", message_id: 100 + index, reply_to_message: { message_id: 42 }))
+
+        expect(fake_telegram.sent_messages.last[:text]).to start_with("⏭ Пропустив 🎵 Queen — Bohemian Rhapsody")
+        expect(ReleaseSkip.count).to eq(1)
+      end
       expect(Review.count).to eq(0)
     end
 
