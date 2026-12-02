@@ -6,7 +6,8 @@ module Camerton
   # and only a Discogs genre or style (Release.with_genre). A release is
   # either shared in the chat, by its latest share, or only in another
   # member's ratings import (RatingsImport), by when it was last scored.
-  # Like the daily digest, the member's own shares are left out and a reply
+  # Like the daily digest, the member's own releases (ReleaseOwners: the ones
+  # they brought to the chat first, not re-shares) are left out and a reply
   # that wasn't a review doesn't count. Each release links to its latest
   # share (or YouTube Music when that has no link, or it was never shared),
   # as in the digest, so the text is Telegram HTML. Seven queries however
@@ -74,10 +75,10 @@ module Camerton
       Review.where(chat: @chat, user: @user).where.not(score: nil).select(:release_id)
     end
 
-    # The chat's shares of releases the member neither shared nor scored,
-    # within the filters.
+    # The chat's shares of releases the member neither owns (ReleaseOwners:
+    # brought to the chat first) nor scored, within the filters.
     def pending
-      own = @chat.release_shares.where(user: @user).select(:release_id)
+      own = ReleaseOwners.release_ids(@chat, @user)
 
       shares = @chat.release_shares.where.not(release_id: own).where.not(release_id: scored)
       shares = shares.where(release_id: matching_releases.select(:id)) if @kind || @genre

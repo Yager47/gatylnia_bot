@@ -37,6 +37,17 @@ RSpec.describe Camerton::SharerNotice do
     expect(sent.sole[:text]).to eq("@olya, твій реліз оцінили на 7/10 👍")
   end
 
+  it "mentions whoever imported the release before its first share" do
+    importer = create(:user, username: "importer")
+    create(:review, chat: chat, release: release, user: importer, score: 9, scored_at: 3.days.ago, source: :spreadsheet)
+    share = share_by(create(:user, username: "olya"), shared_at: 1.day.ago)
+    create(:review_message, review: review, release_share: share)
+
+    described_class.new(review).call
+
+    expect(sent.sole[:text]).to eq("@importer, твій реліз оцінили на 7/10 👍")
+  end
+
   it "stays quiet when the reviewer shared it first, even if others shared it later" do
     share_by(reviewer, shared_at: 2.days.ago)
     share = share_by(create(:user, username: "olya"), shared_at: 1.day.ago)

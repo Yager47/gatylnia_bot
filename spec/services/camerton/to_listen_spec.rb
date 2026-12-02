@@ -66,6 +66,20 @@ RSpec.describe Camerton::ToListen do
     expect(to_listen).to eq("🎧 Olya: усе вже оцінено.")
   end
 
+  it "keeps a release the member only re-shared after someone else" do
+    release = shared("Theirs", at: 1.month.ago)
+    create(:release_share, chat: chat, release: release, user: olya, shared_at: 1.day.ago, telegram_message_id: 77)
+
+    expect(to_listen).to include(%(<a href="https://t.me/c/1234567890/77">🎵 Artist — Theirs</a>))
+  end
+
+  it "keeps a release the member re-shared from another member's import" do
+    release = shared("Imported", at: 1.day.ago, by: olya, telegram_message_id: 78)
+    create(:review, chat: chat, release: release, user: sharer, score: 7, scored_at: 1.month.ago, source: :spreadsheet)
+
+    expect(to_listen).to include(%(<a href="https://t.me/c/1234567890/78">🎵 Artist — Imported</a>))
+  end
+
   # Scored by `by` from a ratings file: never shared in the chat.
   def imported(title, at:, kind: :resolved, by: sharer, score: 7, genres: nil)
     release = create(:release, kind, status: :resolved, artist: "Artist", title: title, genres: genres)
