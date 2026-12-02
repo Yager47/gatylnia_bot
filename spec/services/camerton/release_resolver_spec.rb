@@ -43,8 +43,17 @@ RSpec.describe Camerton::ReleaseResolver do
 
     described_class.new(album, cleaner: cleaner).call
 
-    expect(album.reload.merged_into).to eq(original)
+    expect(album.reload).to have_attributes(title: "Revolver", merged_into: original)
     expect(share.reload.release).to eq(original)
+  end
+
+  it "drops edition notes from the title" do
+    allow(Camerton::Platforms::YoutubeMusic).to receive(:source_metadata).and_return(source)
+    allow(cleaner).to receive(:call).and_return(Camerton::ReleaseNameCleaner::Result.new(artist: "Miles Davis", title: "What It Is (2022 Remaster)"))
+
+    resolve
+
+    expect(release.reload).to have_attributes(title: "What It Is", source_title: source.title)
   end
 
   it "falls back to the raw title and no artist when the model returns blanks" do
