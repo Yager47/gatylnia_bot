@@ -95,7 +95,7 @@ not in controllers or model callbacks.
 
 ## Stack
 
-- Ruby 3.3.12 (see `.ruby-version`), Rails 8.1, PostgreSQL
+- Ruby 3.3.14 (see `.ruby-version`), Rails 8.1, PostgreSQL
 - Solid Queue for jobs, run inside Puma in async mode (no separate worker process)
 - [`telegram-bot-ruby`](https://github.com/atipugin/telegram-bot-ruby) and the
   [`openai`](https://github.com/openai/openai-ruby) gem
@@ -103,7 +103,7 @@ not in controllers or model callbacks.
 
 ## Running it locally
 
-Requirements: Ruby 3.3.12, PostgreSQL, and `ffmpeg` if you want video notes
+Requirements: Ruby 3.3.14, PostgreSQL, and `ffmpeg` if you want video notes
 to work.
 
 ```bash
