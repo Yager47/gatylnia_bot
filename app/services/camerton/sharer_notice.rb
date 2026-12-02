@@ -1,10 +1,11 @@
 require "telegram/bot"
 
 module Camerton
-  # Tells whoever first shared a release in this chat that it got a score,
-  # as a reply to the review's latest message: "@olya, твій реліз оцінили на
-  # 7/10 👍". Later sharers aren't mentioned; nor is anyone when the first
-  # sharer is the reviewer.
+  # Tells whoever brought a release to this chat first (ReleaseOwners: the
+  # first sharer, or the member who imported it before that) that it got a
+  # score, as a reply to the review's latest message: "@olya, твій реліз
+  # оцінили на 7/10 👍". Later sharers aren't mentioned; nor is anyone when
+  # the owner is the reviewer.
   # Cosmetic like ReviewReaction: a failure is logged, not retried, so it
   # never costs another scoring call.
   class SharerNotice
@@ -31,20 +32,20 @@ module Camerton
       Rails.logger.warn("[Camerton::SharerNotice] Review #{@review.id}: #{e.class}: #{e.message}")
     end
 
-    # HTML for Telegram, or nil when the reviewer shared it first.
+    # HTML for Telegram, or nil when the reviewer owns the release.
     def text
-      sharer = first_sharer
-      return if sharer.nil? || sharer.id == @review.user_id
+      owner = owner_user
+      return if owner.nil? || owner.id == @review.user_id
 
       emoji = ReviewReaction::EMOJIS.fetch(@review.label)
-      "#{Formatting.mention(sharer, @chat.member_names.name(sharer))}, твій реліз оцінили на #{@review.score}/10 #{emoji}"
+      "#{Formatting.mention(owner, @chat.member_names.name(owner))}, твій реліз оцінили на #{@review.score}/10 #{emoji}"
     end
 
     private
 
-    def first_sharer
-      ReleaseShare.where(chat_id: @review.chat_id, release_id: @review.release_id)
-        .order(:shared_at, :id).first&.user
+    def owner_user
+      user_id = ReleaseOwners.user_id(@chat, @review.release)
+      User.find_by(id: user_id) if user_id
     end
   end
 end

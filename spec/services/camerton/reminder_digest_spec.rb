@@ -50,15 +50,29 @@ RSpec.describe Camerton::ReminderDigest do
       expect(digest).to be_nil
     end
 
-    it "counts the latest share, so a re-share restarts the week, and never reminds anyone who shared it" do
+    it "counts the latest share, so a re-share restarts the week, and reminds only who didn't bring it first" do
       petro = member("Petro")
-      olya = member("Olya")
+      member("Olya")
       member("Ivan")
       release = shared("Again", by: petro, at: now - 20.days, message_id: 10)
-      create(:release_share, chat: chat, release: release, user: olya, shared_at: now - 2.days, telegram_message_id: 11)
+      create(:release_share, chat: chat, release: release, user: member("Re-sharer", username: "resharer"),
+        shared_at: now - 2.days, telegram_message_id: 11)
 
-      expect(digest).to include(%(@ivan\n<a href="https://t.me/c/1234567890/11">🎵 Artist — Again</a>))
-      expect(digest).not_to include("@petro", "@olya")
+      expect(digest).to include(
+        %(@olya\n<a href="https://t.me/c/1234567890/11">🎵 Artist — Again</a>),
+        %(@ivan\n<a href="https://t.me/c/1234567890/11">🎵 Artist — Again</a>),
+        %(@resharer\n<a href="https://t.me/c/1234567890/11">🎵 Artist — Again</a>)
+      )
+      expect(digest).not_to include("@petro")
+    end
+
+    it "reminds whoever re-shared a release someone had already scored from an import" do
+      olya = member("Olya")
+      petro = member("Petro")
+      release = shared("Imported", by: olya, at: now - 1.day, message_id: 12)
+      create(:review, chat: chat, release: release, user: petro, score: 7, scored_at: now - 30.days, source: :spreadsheet)
+
+      expect(digest).to include(%(@olya\n<a href="https://t.me/c/1234567890/12">🎵 Artist — Imported</a>))
     end
 
     it "lists releases only imported and scored in the last week, by when they were scored, to the platform" do
