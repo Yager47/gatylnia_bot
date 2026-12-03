@@ -5,8 +5,8 @@ RSpec.describe Camerton::ToListen do
   let(:olya) { create(:user, first_name: "Olya", last_name: nil, username: "olya", chats: [ chat ]) }
   let(:sharer) { create(:user, chats: [ chat ]) }
 
-  def shared(title, at:, kind: :resolved, by: sharer, genres: nil, styles: nil, **share)
-    release = create(:release, kind, status: :resolved, artist: "Artist", title: title, genres: genres, styles: styles)
+  def shared(title, at:, kind: :resolved, by: sharer, genres: nil, styles: nil, artist: "Artist", **share)
+    release = create(:release, kind, status: :resolved, artist: artist, title: title, genres: genres, styles: styles)
     create(:release_share, chat: chat, release: release, user: by, shared_at: at, **share)
     release
   end
@@ -158,11 +158,11 @@ RSpec.describe Camerton::ToListen do
       imported("Rock song", at: 1.day.ago, genres: [ "Rock" ])
 
       expect(names(kind: "album")).to eq([ "💿 Artist — Jazz album" ])
-      expect(names(genre: "rock")).to eq([ "🎵 Artist — Rock song" ])
-      expect(to_listen(kind: "song", genre: "jazz")).to eq("🎧 Не знайшов у чаті пісень з жанром «jazz».")
+      expect(names(query: "rock")).to eq([ "🎵 Artist — Rock song" ])
+      expect(to_listen(kind: "song", query: "jazz")).to eq("🎧 Не знайшов у чаті пісень з жанром чи артистом «jazz».")
 
       create(:review, chat: chat, release: Release.find_by!(title: "Jazz album"), user: olya, score: 6, scored_at: 1.hour.ago)
-      expect(to_listen(genre: "jazz")).to eq("🎧 Olya (jazz): усе вже оцінено.")
+      expect(to_listen(query: "jazz")).to eq("🎧 Olya (jazz): усе вже оцінено.")
     end
   end
 
@@ -181,25 +181,36 @@ RSpec.describe Camerton::ToListen do
     end
 
     it "lists only a genre or style, alone or with a kind" do
-      expect(to_listen(genre: "rock").lines.first.strip).to eq("🎧 Що ще послухати — Olya (rock):")
-      expect(names(genre: "rock")).to eq([ "🎵 Artist — Rock song", "💿 Artist — Rock album" ])
-      expect(names(genre: "post-punk")).to eq([ "🎵 Artist — Rock song" ])
-      expect(to_listen(kind: "album", genre: "rock").lines.first.strip).to eq("🎧 Що ще послухати — Olya (альбоми, rock):")
-      expect(names(kind: "album", genre: "rock")).to eq([ "💿 Artist — Rock album" ])
+      expect(to_listen(query: "rock").lines.first.strip).to eq("🎧 Що ще послухати — Olya (rock):")
+      expect(names(query: "rock")).to eq([ "🎵 Artist — Rock song", "💿 Artist — Rock album" ])
+      expect(names(query: "post-punk")).to eq([ "🎵 Artist — Rock song" ])
+      expect(to_listen(kind: "album", query: "rock").lines.first.strip).to eq("🎧 Що ще послухати — Olya (альбоми, rock):")
+      expect(names(kind: "album", query: "rock")).to eq([ "💿 Artist — Rock album" ])
+    end
+
+    it "finds the text in the artist too, alongside genres" do
+      shared("Giant Steps", at: 5.hours.ago, artist: "John Coltrane")
+      shared("Jazz Riffs", at: 6.hours.ago, artist: "Jazzanova", kind: :album)
+
+      expect(to_listen(query: "coltrane").lines.first.strip).to eq("🎧 Що ще послухати — Olya (coltrane):")
+      expect(names(query: "coltrane")).to eq([ "🎵 John Coltrane — Giant Steps" ])
+      expect(names(query: "jazz")).to eq([ "💿 Artist — Jazz album", "💿 Jazzanova — Jazz Riffs" ])
+      expect(names(kind: "album", query: "coltrane")).to be_nil
+      expect(to_listen(kind: "album", query: "coltrane")).to eq("🎧 Не знайшов у чаті альбомів з жанром чи артистом «coltrane».")
     end
 
     it "counts the rest within the filter" do
       11.times { |index| shared("More jazz #{index}", at: 1.day.ago, kind: :album, genres: [ "Jazz" ]) }
 
-      expect(names(genre: "jazz").last).to eq("і ще 2")
+      expect(names(query: "jazz").last).to eq("і ще 2")
     end
 
-    it "tells all scored apart from a genre nobody shared, escaping it" do
+    it "tells all scored apart from text nobody shared, escaping it" do
       create(:review, chat: chat, release: Release.find_by!(title: "Jazz album"), user: olya, score: 7)
 
-      expect(to_listen(genre: "jazz")).to eq("🎧 Olya (jazz): усе вже оцінено.")
-      expect(to_listen(kind: "song", genre: "jazz")).to eq("🎧 Не знайшов у чаті пісень з жанром «jazz».")
-      expect(to_listen(genre: "<b>polka</b>")).to eq("🎧 Не знайшов у чаті релізів з жанром «&lt;b&gt;polka&lt;/b&gt;».")
+      expect(to_listen(query: "jazz")).to eq("🎧 Olya (jazz): усе вже оцінено.")
+      expect(to_listen(kind: "song", query: "jazz")).to eq("🎧 Не знайшов у чаті пісень з жанром чи артистом «jazz».")
+      expect(to_listen(query: "<b>polka</b>")).to eq("🎧 Не знайшов у чаті релізів з жанром чи артистом «&lt;b&gt;polka&lt;/b&gt;».")
     end
   end
 

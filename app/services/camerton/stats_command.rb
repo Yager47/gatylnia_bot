@@ -3,7 +3,7 @@ module Camerton
   # "альбоми"/"пісні", then "за тиждень/місяць/рік"), "оцінки" in reply to a
   # shared release, "оцінки [альбоми|пісні] <артист>", "артисти", "критики",
   # "суперечливі", "статистика", "камертони", "мій смак", "смак з @нік",
-  # "що послухати [альбоми|пісні] [жанр] [@нік]" (or "шо послухати"),
+  # "що послухати [альбоми|пісні] [жанр або артист] [@нік]" (or "шо послухати"),
   # "жанри", achievements: "ачівки" / "досягнення" and "мої ачівки" /
   # "мої досягнення", and "пропусти" (SKIP) in reply to a shared release.
   class StatsCommand
@@ -22,8 +22,8 @@ module Camerton
     TASTE_MATCH = /\Aсмак з @(\w+)\z/
     # A lone "оцінки альбоми" is a search for an artist called "альбоми".
     ARTIST_SCORES = /\Aоцінки(?: (#{KINDS.keys.join('|')}))? (.+)\z/
-    # The genre is whatever is left before an optional @нік; it can't hold
-    # an @, so "що послухати rock @olya ще щось" isn't ours.
+    # The genre or artist is whatever is left before an optional @нік; it
+    # can't hold an @, so "що послухати rock @olya ще щось" isn't ours.
     TO_LISTEN = /\A(?:що|шо) послухати(?: (#{KINDS.keys.join('|')}))?(?: ([^@]+?))?(?: @(\w+))?\z/
 
     def initialize(command:, chat:, user: nil, reply_to_message: nil)
@@ -87,11 +87,11 @@ module Camerton
       TasteMatch.new(chat: @chat, user: @user, other: other).text
     end
 
-    def to_listen(kind, genre, username)
+    def to_listen(kind, query, username)
       member = username ? find_member(username) : @user
       return "Не знайшов @#{username} у цьому чаті." unless member
 
-      list = ToListen.new(chat: @chat, user: member, kind: KINDS[kind], genre: genre&.strip, show_skips: member == @user)
+      list = ToListen.new(chat: @chat, user: member, kind: KINDS[kind], query: query&.strip, show_skips: member == @user)
       Response::Html.new(text: list.text)
     end
 
