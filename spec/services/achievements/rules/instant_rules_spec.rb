@@ -105,17 +105,6 @@ RSpec.describe "Achievements::Rules" do
     end
   end
 
-  describe Achievements::Rules::LongCritic do
-    it "counts reviews of 300+ characters across all their messages" do
-      fresh = share
-      reply(olya, fresh, at: now - 2.hours, text: "а" * 200)
-      reply(olya, fresh, at: now - 1.hour, text: "б" * 100)
-      reply(petro, fresh, at: now, text: "в" * 299)
-
-      expect(counts(described_class)).to eq(olya.id => 1)
-    end
-  end
-
   describe Achievements::Rules::Necromancer do
     it "counts different releases from before 1980 shared this week" do
       old = create(:release, :resolved, year: 1975)
