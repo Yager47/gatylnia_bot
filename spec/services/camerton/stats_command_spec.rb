@@ -30,8 +30,9 @@ RSpec.describe Camerton::StatsCommand do
     end
   end
 
-  it "answers артисти" do
+  it "answers артисти and суперечливі" do
     expect(command("артисти")).to start_with("🎤 Артисти:")
+    expect(command("суперечливі")).to start_with("⚖️ Суперечливі:")
   end
 
   it "leaves unknown commands and periods to others" do
