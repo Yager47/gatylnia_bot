@@ -30,6 +30,12 @@ RSpec.describe Camerton::StatsCommand do
     end
   end
 
+  it "answers артисти, суперечливі and статистика" do
+    expect(command("артисти")).to start_with("🎤 Артисти:")
+    expect(command("суперечливі")).to start_with("⚖️ Суперечливі:")
+    expect(command("статистика")).to start_with("📊 Статистика Камертона:")
+  end
+
   it "leaves unknown commands and periods to others" do
     expect(command("топ за вчора")).to be_nil
     expect(command("баланс")).to be_nil
@@ -68,13 +74,14 @@ RSpec.describe Camerton::StatsCommand do
       expect(ask("шо послухати пісні @olya").text).to start_with("🎧 Що ще послухати — Olya (пісні):")
     end
 
-    it "passes albums or songs, a genre and a @username through, in that order" do
+    it "passes albums or songs, a genre or artist and a @username through, in that order" do
       olya
       expect(ask("що послухати альбоми").text).to start_with("🎧 Me (альбоми): усе вже оцінено.")
       expect(ask("що послухати пісні").text).to start_with("🎧 Що ще послухати — Me (пісні):")
-      expect(ask("що послухати hip hop").text).to eq("🎧 Не знайшов у чаті релізів з жанром «hip hop».")
-      expect(ask("що послухати альбоми jazz @olya").text).to eq("🎧 Не знайшов у чаті альбомів з жанром «jazz».")
-      expect(ask("що послухати пісні rock @olya").text).to start_with("🎧 Не знайшов у чаті пісень з жанром «rock».")
+      expect(ask("що послухати hip hop").text).to eq("🎧 Не знайшов у чаті релізів з жанром чи артистом «hip hop».")
+      expect(ask("шо послухати john coltrane").text).to eq("🎧 Не знайшов у чаті релізів з жанром чи артистом «john coltrane».")
+      expect(ask("що послухати альбоми jazz @olya").text).to eq("🎧 Не знайшов у чаті альбомів з жанром чи артистом «jazz».")
+      expect(ask("що послухати пісні rock @olya").text).to start_with("🎧 Не знайшов у чаті пісень з жанром чи артистом «rock».")
     end
 
     it "leaves a genre with an @ in the middle to others" do

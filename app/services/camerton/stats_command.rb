@@ -1,8 +1,9 @@
 module Camerton
   # Camerton's commands in chats with it on: "топ", "дно" (optionally
   # "альбоми"/"пісні", then "за тиждень/місяць/рік"), "оцінки" in reply to a
-  # shared release, "оцінки [альбоми|пісні] <артист>", "критики", "камертони", "мій смак",
-  # "смак з @нік", "що послухати [альбоми|пісні] [жанр] [@нік]" (or "шо послухати"),
+  # shared release, "оцінки [альбоми|пісні] <артист>", "артисти", "критики",
+  # "суперечливі", "статистика", "камертони", "мій смак", "смак з @нік",
+  # "що послухати [альбоми|пісні] [жанр або артист] [@нік]" (or "шо послухати"),
   # "жанри", achievements: "ачівки" / "досягнення" and "мої ачівки" /
   # "мої досягнення", and "пропусти" (SKIP) in reply to a shared release.
   class StatsCommand
@@ -21,8 +22,8 @@ module Camerton
     TASTE_MATCH = /\Aсмак з @(\w+)\z/
     # A lone "оцінки альбоми" is a search for an artist called "альбоми".
     ARTIST_SCORES = /\Aоцінки(?: (#{KINDS.keys.join('|')}))? (.+)\z/
-    # The genre is whatever is left before an optional @нік; it can't hold
-    # an @, so "що послухати rock @olya ще щось" isn't ours.
+    # The genre or artist is whatever is left before an optional @нік; it
+    # can't hold an @, so "що послухати rock @olya ще щось" isn't ours.
     TO_LISTEN = /\A(?:що|шо) послухати(?: (#{KINDS.keys.join('|')}))?(?: ([^@]+?))?(?: @(\w+))?\z/
 
     def initialize(command:, chat:, user: nil, reply_to_message: nil)
@@ -33,8 +34,9 @@ module Camerton
     end
 
     # Returns the reply text (a Response::Html for "що послухати", and for
-    # "оцінки [альбоми|пісні] <артист>" a Response::Batch of them when the list takes more
-    # than one message), or nil when the command isn't Camerton's.
+    # "оцінки [альбоми|пісні] <артист>" a Response::Batch of them when the
+    # list takes more than one message), or nil when the command isn't
+    # Camerton's.
     # Expects the command already lowercased, without the bot mention.
     def call
       return unless @chat.camerton_enabled?
@@ -51,6 +53,9 @@ module Camerton
         case @command
         when "оцінки" then release_card
         when "критики" then Critics.new(chat: @chat).text
+        when "артисти" then Artists.new(chat: @chat).text
+        when "суперечливі" then Controversial.new(chat: @chat).text
+        when "статистика" then Stats.new(chat: @chat).text
         when "камертони" then Sharers.new(chat: @chat).text
         when "мій смак" then Taste.new(chat: @chat, user: @user).text
         when "жанри" then Genres.new(chat: @chat).text
@@ -82,11 +87,11 @@ module Camerton
       TasteMatch.new(chat: @chat, user: @user, other: other).text
     end
 
-    def to_listen(kind, genre, username)
+    def to_listen(kind, query, username)
       member = username ? find_member(username) : @user
       return "Не знайшов @#{username} у цьому чаті." unless member
 
-      list = ToListen.new(chat: @chat, user: member, kind: KINDS[kind], genre: genre&.strip, show_skips: member == @user)
+      list = ToListen.new(chat: @chat, user: member, kind: KINDS[kind], query: query&.strip, show_skips: member == @user)
       Response::Html.new(text: list.text)
     end
 

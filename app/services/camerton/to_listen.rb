@@ -1,9 +1,11 @@
 require "erb"
 
 module Camerton
-  # "@bot що послухати [альбоми|пісні] [жанр] [@нік]": the 10 latest releases
-  # a member hasn't scored yet, however old, optionally only albums or songs
-  # and only a Discogs genre or style (Release.with_genre). A release is
+  # "@bot що послухати [альбоми|пісні] [жанр або артист] [@нік]": the 10
+  # latest releases a member hasn't scored yet, however old, optionally only
+  # albums or songs and only those whose Discogs genre or style
+  # (Release.with_genre) or artist (Release.with_artist) contains the text:
+  # "jazz" also finds Jazzanova, "coltrane" any genre by Coltrane. A release is
   # either shared in the chat, by its latest share, or only in another
   # member's ratings import (RatingsImport), by when it was last scored.
   # Releases the member skipped (ReleaseSkipper) are left out too. On their
@@ -14,20 +16,21 @@ module Camerton
   # share (or YouTube Music when that has no link, or it was never shared),
   # as in the digest, so the text is Telegram HTML. Seven queries however
   # many releases the chat has (one for pseudonyms; one fewer with no
-  # imports), plus one when a genre finds nothing and one for the skips left.
+  # imports), plus one when the text finds nothing and one for the skips left.
   class ToListen
     SHOWN = 10
     KIND_LABELS = { "album" => "альбоми", "song" => "пісні" }.freeze
     # "Не знайшов … з жанром": genitive plural.
     KIND_NOT_FOUND = { "album" => "альбомів", "song" => "пісень" }.freeze
 
-    # kind: "album" or "song"; genre: any text, matched as a substring.
+    # kind: "album" or "song"; query: any text, matched as a substring of the
+    # genres, styles and artist.
     # show_skips: add how many skips the member has left (their own list).
-    def initialize(chat:, user:, kind: nil, genre: nil, show_skips: false)
+    def initialize(chat:, user:, kind: nil, query: nil, show_skips: false)
       @chat = chat
       @user = user
       @kind = kind
-      @genre = genre
+      @query = query
       @show_skips = show_skips
     end
 
@@ -54,10 +57,10 @@ module Camerton
       [ "", "⏭ Пропусків лишилось цього місяця: #{ReleaseSkipper.left(chat: @chat, user: @user)}/#{ReleaseSkip::MONTHLY_LIMIT}" ]
     end
 
-    # A genre nobody shared or imported reads better as that than as "all scored".
+    # Text nobody shared or imported reads better as that than as "all scored".
     def nothing_left(name)
-      if @genre && !in_chat?(matching_releases)
-        "🎧 Не знайшов у чаті #{KIND_NOT_FOUND.fetch(@kind, 'релізів')} з жанром «#{ERB::Util.html_escape(@genre)}»."
+      if @query && !in_chat?(matching_releases)
+        "🎧 Не знайшов у чаті #{KIND_NOT_FOUND.fetch(@kind, 'релізів')} з жанром чи артистом «#{ERB::Util.html_escape(@query)}»."
       else
         "🎧 #{name}#{filter_label}: усе вже оцінено."
       end
@@ -65,14 +68,14 @@ module Camerton
 
     # " (альбоми, rock)", or nothing without filters.
     def filter_label
-      parts = [ KIND_LABELS[@kind], @genre && ERB::Util.html_escape(@genre) ].compact
+      parts = [ KIND_LABELS[@kind], @query && ERB::Util.html_escape(@query) ].compact
       parts.any? ? " (#{parts.join(', ')})" : ""
     end
 
     def matching_releases
       releases = Release.all
       releases = releases.where(kind: @kind) if @kind
-      releases = releases.with_genre(@genre) if @genre
+      releases = releases.merge(Release.with_genre(@query).or(Release.with_artist(@query))) if @query
       releases
     end
 
@@ -93,7 +96,7 @@ module Camerton
       skipped = ReleaseSkip.where(chat: @chat, user: @user).select(:release_id)
 
       shares = @chat.release_shares.where.not(release_id: own).where.not(release_id: scored).where.not(release_id: skipped)
-      shares = shares.where(release_id: matching_releases.select(:id)) if @kind || @genre
+      shares = shares.where(release_id: matching_releases.select(:id)) if @kind || @query
       shares
     end
 
@@ -103,7 +106,7 @@ module Camerton
     def imported
       reviews = Review.where(chat: @chat).where.not(user: @user).where.not(score: nil)
         .where.not(release_id: @chat.release_shares.select(:release_id)).where.not(release_id: scored)
-      reviews = reviews.where(release_id: matching_releases.select(:id)) if @kind || @genre
+      reviews = reviews.where(release_id: matching_releases.select(:id)) if @kind || @query
       reviews
     end
 
