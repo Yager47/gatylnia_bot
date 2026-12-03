@@ -1,8 +1,10 @@
+require "cgi"
 require "telegram/bot"
 
 class ChatMessenger
   # Telegram allows 4096 characters (UTF-16 units, so an emoji counts as two);
-  # longer content goes out as several messages.
+  # longer content goes out as several messages. For HTML, Telegram counts the
+  # text after parsing, so tags and link URLs don't count.
   MAX_LENGTH = 4000
 
   def initialize(chat:, client: TelegramClient.build)
@@ -20,6 +22,7 @@ class ChatMessenger
   def deliver(message, reply_to: nil, parse_mode: nil, link_preview: true)
     return if message.content.blank?
 
+    @html = parse_mode == "HTML"
     ids = chunks(message.content).each_with_index.map do |text, index|
       send_text(text, reply_to: (reply_to if index.zero?), parse_mode: parse_mode, link_preview: link_preview)
     end
@@ -57,7 +60,7 @@ class ChatMessenger
   end
 
   def chunks(text)
-    return [ text ] if text.length <= MAX_LENGTH
+    return [ text ] if visible_length(text) <= MAX_LENGTH
 
     pack(text.split("\n\n"), "\n\n") do |paragraph|
       pack(paragraph.split("\n"), "\n") { |line| line.scan(/.{1,#{MAX_LENGTH}}/m) }
@@ -65,16 +68,24 @@ class ChatMessenger
   end
 
   # Joins pieces greedily into chunks of at most MAX_LENGTH. A piece too long
-  # on its own is first broken up by the block.
+  # on its own is first broken up by the block. That cut is by raw length, so
+  # it could split an HTML tag; no HTML reply has a 4000-character line.
   def pack(pieces, separator, &break_up)
-    pieces.flat_map { |piece| piece.length > MAX_LENGTH ? break_up.call(piece) : [ piece ] }
+    pieces.flat_map { |piece| visible_length(piece) > MAX_LENGTH ? break_up.call(piece) : [ piece ] }
           .each_with_object([]) do |piece, chunks|
-            if chunks.any? && chunks.last.length + separator.length + piece.length <= MAX_LENGTH
+            if chunks.any? && visible_length(chunks.last) + separator.length + visible_length(piece) <= MAX_LENGTH
               chunks.last << separator << piece
             else
               chunks << piece.dup
             end
           end
+  end
+
+  # What Telegram counts: for HTML, the text without tags, entities decoded.
+  def visible_length(text)
+    return text.length unless @html
+
+    CGI.unescapeHTML(text.gsub(/<[^>]*>/, "")).length
   end
 
   def extract_message_id(result)

@@ -142,6 +142,21 @@ RSpec.describe ChatMessenger do
 
       expect(sent_texts.size).to eq(1)
     end
+
+    it "counts only the visible text of HTML, as Telegram does" do
+      # 100 visible characters a line, 39 lines with newlines: under the
+      # limit, though the raw HTML is over twice as long.
+      line = %(<a href="https://music.youtube.com/playlist?list=#{'x' * 60}">#{'а' * 98}</a> &amp;)
+      html = Array.new(39) { line }.join("\n")
+
+      deliver(html, parse_mode: "HTML")
+      expect(sent_texts.size).to eq(1)
+      expect(sent_texts.first).to eq(html)
+
+      fake_telegram.sent_messages.clear
+      deliver(html)
+      expect(sent_texts.size).to eq(3)
+    end
   end
 
   it "sends nothing for a blank message" do

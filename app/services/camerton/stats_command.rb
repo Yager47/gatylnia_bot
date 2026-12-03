@@ -1,8 +1,8 @@
 module Camerton
   # Camerton's commands in chats with it on: "топ", "дно" (optionally
   # "альбоми"/"пісні", then "за тиждень/місяць/рік"), "оцінки" in reply to a
-  # shared release, "критики", "камертони", "мій смак", "смак з @нік",
-  # "що послухати [альбоми|пісні] [жанр] [@нік]" (or "шо послухати"),
+  # shared release, "оцінки [альбоми|пісні] <артист>", "критики", "камертони", "мій смак",
+  # "смак з @нік", "що послухати [альбоми|пісні] [жанр] [@нік]" (or "шо послухати"),
   # "жанри", achievements: "ачівки" / "досягнення" and "мої ачівки" /
   # "мої досягнення", and "пропусти" (SKIP) in reply to a shared release.
   class StatsCommand
@@ -19,6 +19,8 @@ module Camerton
 
     RANKING = /\A(топ|дно)(?: (#{KINDS.keys.join('|')}))?(?: за (#{PERIODS.keys.join('|')}))?\z/
     TASTE_MATCH = /\Aсмак з @(\w+)\z/
+    # A lone "оцінки альбоми" is a search for an artist called "альбоми".
+    ARTIST_SCORES = /\Aоцінки(?: (#{KINDS.keys.join('|')}))? (.+)\z/
     # The genre is whatever is left before an optional @нік; it can't hold
     # an @, so "що послухати rock @olya ще щось" isn't ours.
     TO_LISTEN = /\A(?:що|шо) послухати(?: (#{KINDS.keys.join('|')}))?(?: ([^@]+?))?(?: @(\w+))?\z/
@@ -30,8 +32,9 @@ module Camerton
       @reply_to_message = reply_to_message
     end
 
-    # Returns the reply text (a Response::Html for "що послухати"), or nil
-    # when the command isn't Camerton's.
+    # Returns the reply text (a Response::Html for "що послухати", and for
+    # "оцінки [альбоми|пісні] <артист>" a Response::Batch of them when the list takes more
+    # than one message), or nil when the command isn't Camerton's.
     # Expects the command already lowercased, without the bot mention.
     def call
       return unless @chat.camerton_enabled?
@@ -42,6 +45,8 @@ module Camerton
         taste_match(match[1])
       elsif (match = TO_LISTEN.match(@command))
         to_listen(*match.captures)
+      elsif (match = ARTIST_SCORES.match(@command))
+        artist_scores(match[1], match[2].squish)
       else
         case @command
         when "оцінки" then release_card
@@ -62,6 +67,11 @@ module Camerton
       range_method, label = PERIODS[period]
       range = Time.current.public_send(range_method) if range_method
       Ranking.new(chat: @chat, best: word == "топ", kind: KINDS[kind], range: range, label: label || "весь час").text
+    end
+
+    def artist_scores(kind, artist)
+      messages = ArtistScores.new(chat: @chat, artist: artist, kind: KINDS[kind]).messages.map { |text| Response::Html.new(text: text) }
+      messages.one? ? messages.first : Response::Batch.new(outcomes: messages)
     end
 
     def taste_match(username)

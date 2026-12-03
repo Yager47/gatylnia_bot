@@ -100,6 +100,32 @@ RSpec.describe Camerton::StatsCommand do
       expect(command("оцінки", reply_to_message: old_link.with_indifferent_access)).to start_with("🎵 Queen — Bohemian Rhapsody · пісня")
     end
 
+    it "lists an artist's scored releases when followed by a name, even in reply to a release" do
+      create(:review, chat: chat, release: share.release, score: 8)
+
+      [ command("оцінки queen"), command("оцінки  queen ", reply_to_message: { message_id: 42 }) ].each do |reply|
+        expect(reply).to be_a(Response::Html)
+        expect(reply.text).to start_with("🎤 Оцінки «queen»: 1 реліз, середня 8")
+      end
+    end
+
+    it "limits the artist list to albums or songs" do
+      create(:review, chat: chat, release: share.release, score: 8)
+
+      expect(command("оцінки пісні queen").text).to start_with("🎤 Оцінки «queen»: 1 пісня")
+      expect(command("оцінки альбоми queen").text).to eq("🎤 Не знайшов оцінених альбомів артиста «queen».")
+      expect(command("оцінки альбоми").text).to eq("🎤 Не знайшов оцінених релізів артиста «альбоми».")
+    end
+
+    it "answers a list longer than one message as a batch of HTML messages" do
+      31.times { create(:review, chat: chat, release: create(:release, :resolved), score: 7) }
+
+      reply = command("оцінки queen")
+      expect(reply).to be_a(Response::Batch)
+      expect(reply.outcomes).to all(be_a(Response::Html))
+      expect(reply.outcomes.size).to eq(2)
+    end
+
     it "explains how to use it when it isn't a reply to a release" do
       expect(command("оцінки")).to start_with("Відповідай цією командою")
       expect(command("оцінки", reply_to_message: { message_id: 999 })).to start_with("Відповідай цією командою")
@@ -114,6 +140,16 @@ RSpec.describe Camerton::StatsCommand do
     before do
       chat.update!(telegram_id: telegram_chat[:id].to_s, mode: :quiet)
       create(:release_share, chat: chat, release: create(:release, :resolved), telegram_message_id: 42)
+    end
+
+    it "sends each message of a long artist list on its own, as HTML" do
+      31.times { create(:review, chat: chat, release: create(:release, :resolved), score: 7) }
+
+      dispatch(message_update(text: "@test_bot оцінки Queen", message_id: 100))
+
+      expect(fake_telegram.sent_messages.map { |sent| sent[:parse_mode] }).to eq(%w[HTML HTML])
+      expect(fake_telegram.sent_messages.map { |sent| sent[:text] }).to match([ start_with("🎤 Оцінки «queen»: 31 реліз"), start_with("31. ") ])
+      expect(chat.messages.where(role: :assistant).pluck(:telegram_message_id)).to all(be_present)
     end
 
     it "answers оцінки replied to a release instead of storing it as feedback" do
