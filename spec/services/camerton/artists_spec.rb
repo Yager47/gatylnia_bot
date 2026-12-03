@@ -38,6 +38,14 @@ RSpec.describe Camerton::Artists do
     )
   end
 
+  it "shows the spelling most of the artist's releases use, whatever the collation" do
+    scored("nirvana", 7)
+    2.times { scored("Nirvana", 7) }
+    scored("NIRVANA", 7)
+
+    expect(artists).to include("1. Nirvana · 7 (4 релізи, 4 оцінки)")
+  end
+
   it "ignores replies that weren't reviews, releases with no artist and other chats" do
     scored("Solo", 8)
     create(:review, chat: chat, release: create(:release, :resolved, artist: "Solo"), score: nil)
