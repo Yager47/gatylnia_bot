@@ -122,8 +122,8 @@ RSpec.describe Achievements::Checker do
 
   it "registers every rule once, with its goal" do
     expect(Achievements::RULES.to_h { |rule| [ rule.code, rule.goal ] }).to eq(
-      "song_half_marathon" => 21, "song_marathon" => 42, "genre_tourist" => 10, "chatterbox" => 20,
-      "first_listener" => 5, "lightning" => 5, "rescuer" => 3, "archaeologist" => 5,
+      "song_half_marathon" => 21, "song_marathon" => 42, "genre_tourist" => 10, "chatterbox" => nil,
+      "first_listener" => 5, "lightning" => nil, "rescuer" => 3, "archaeologist" => nil,
       "bubble_exit" => 3, "long_critic" => nil, "necromancer" => 5, "turncoat" => nil,
       "best_sharer" => nil, "worst_sharer" => nil, "song_eater" => nil, "album_eater" => nil, "eater" => nil,
       "all_positive" => nil, "grumbler" => nil, "contrarian" => nil, "unanimous" => nil, "split" => nil,

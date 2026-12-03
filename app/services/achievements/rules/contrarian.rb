@@ -6,7 +6,7 @@ module Achievements
     # their way), averaged over at least MIN_RELEASES releases with at least
     # MIN_OTHERS other scores each.
     class Contrarian < Title
-      MIN_RELEASES = 8
+      MIN_RELEASES = 5
       MIN_OTHERS = 2
 
       OTHERS = <<~SQL.squish.freeze

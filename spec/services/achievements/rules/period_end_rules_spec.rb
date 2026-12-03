@@ -123,7 +123,7 @@ RSpec.describe "Achievements::Rules decided at the end of a period" do
     subject(:rule) { described_class.new(code: "x", title: "Не такий як всі", secret: true) }
 
     # Each release scored by the member and two others.
-    def releases(user, own, others, count: 8, at: now)
+    def releases(user, own, others, count: 5, at: now)
       count.times do
         release = create(:release, :resolved)
         score(user, release, own, at: at)
@@ -131,10 +131,10 @@ RSpec.describe "Achievements::Rules decided at the end of a period" do
       end
     end
 
-    it "goes to the biggest average gap from the others' average, over 8+ releases" do
+    it "goes to the biggest average gap from the others' average, over 5+ releases" do
       releases(olya, 10, [ 2, 4 ]) # gap 7
       releases(petro, 3, [ 8, 8 ]) # gap 5
-      releases(ivan, 1, [ 10, 10 ], count: 7) # too few
+      releases(ivan, 1, [ 10, 10 ], count: 4) # too few
 
       expect(winners(rule)).to eq([ olya.id ])
     end
