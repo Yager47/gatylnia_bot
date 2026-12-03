@@ -26,10 +26,13 @@ class ChatModeHandler
     MessageRecorder.new(chat: @chat, telegram_message: @message, user: user, role: :user, content: content).record
   end
 
-  # outcome: a String, a Response::Threaded to answer a given message, or a
-  # Response::Html. HTML replies are lists ("що послухати", help), so a
-  # preview of their first link would only get in the way.
+  # outcome: a String, a Response::Threaded to answer a given message, a
+  # Response::Html, or a Response::Batch of those, each its own message.
+  # HTML replies are lists ("що послухати", help), so a preview of their
+  # first link would only get in the way.
   def deliver(outcome)
+    return outcome.outcomes.each { |part| deliver(part) } if outcome.is_a?(Response::Batch)
+
     text, reply_to, parse_mode =
       case outcome
       when Response::Threaded then [ outcome.text, outcome.reply_to, nil ]

@@ -25,6 +25,12 @@ class Release < ApplicationRecord
     where("EXISTS (SELECT 1 FROM unnest(releases.genres || releases.styles) AS tag WHERE tag ILIKE ?)", pattern)
   }
 
+  # Releases whose artist contains the text, in any case: "coltrane" matches
+  # John Coltrane and "John Coltrane & Johnny Hartman". A leading-wildcard
+  # ILIKE can't use a btree index; fine at hundreds of releases, a pg_trgm
+  # GIN index is the fix if it ever isn't.
+  scope :with_artist, ->(text) { where("releases.artist ILIKE ?", "%#{sanitize_sql_like(text)}%") }
+
   # The release a Camerton::Link points to, created pending if new. Safe when
   # two jobs see the same new link at once (create_or_find_by!).
   def self.find_or_create_for(link)
