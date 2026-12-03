@@ -30,6 +30,10 @@ RSpec.describe Camerton::StatsCommand do
     end
   end
 
+  it "answers артисти" do
+    expect(command("артисти")).to start_with("🎤 Артисти:")
+  end
+
   it "leaves unknown commands and periods to others" do
     expect(command("топ за вчора")).to be_nil
     expect(command("баланс")).to be_nil

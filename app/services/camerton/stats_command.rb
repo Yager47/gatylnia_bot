@@ -1,8 +1,9 @@
 module Camerton
   # Camerton's commands in chats with it on: "топ", "дно" (optionally
   # "альбоми"/"пісні", then "за тиждень/місяць/рік"), "оцінки" in reply to a
-  # shared release, "оцінки [альбоми|пісні] <артист>", "критики", "камертони", "мій смак",
-  # "смак з @нік", "що послухати [альбоми|пісні] [жанр] [@нік]" (or "шо послухати"),
+  # shared release, "оцінки [альбоми|пісні] <артист>", "артисти", "критики",
+  # "камертони", "мій смак", "смак з @нік",
+  # "що послухати [альбоми|пісні] [жанр] [@нік]" (or "шо послухати"),
   # "жанри", achievements: "ачівки" / "досягнення" and "мої ачівки" /
   # "мої досягнення", and "пропусти" (SKIP) in reply to a shared release.
   class StatsCommand
@@ -33,8 +34,9 @@ module Camerton
     end
 
     # Returns the reply text (a Response::Html for "що послухати", and for
-    # "оцінки [альбоми|пісні] <артист>" a Response::Batch of them when the list takes more
-    # than one message), or nil when the command isn't Camerton's.
+    # "оцінки [альбоми|пісні] <артист>" a Response::Batch of them when the
+    # list takes more than one message), or nil when the command isn't
+    # Camerton's.
     # Expects the command already lowercased, without the bot mention.
     def call
       return unless @chat.camerton_enabled?
@@ -51,6 +53,7 @@ module Camerton
         case @command
         when "оцінки" then release_card
         when "критики" then Critics.new(chat: @chat).text
+        when "артисти" then Artists.new(chat: @chat).text
         when "камертони" then Sharers.new(chat: @chat).text
         when "мій смак" then Taste.new(chat: @chat, user: @user).text
         when "жанри" then Genres.new(chat: @chat).text
