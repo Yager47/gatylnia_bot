@@ -14,8 +14,15 @@ RSpec.describe "Achievements::Rules" do
     rule.counts(chat, Achievements::Period.current(rule.period_kind, now: now))
   end
 
-  def share(release = create(:release, :resolved), by: sharer, at: now - 1.day)
-    create(:release_share, chat: chat, release: release, user: by, shared_at: at)
+  def levels(rule_class)
+    rule = rule_class.new(code: "test", title: "Тест")
+    rule.levels(chat, Achievements::Period.current(rule.period_kind, now: now))
+  end
+
+  # Announced like a share sent in the chat; announced: false for one from
+  # a history import.
+  def share(release = create(:release, :resolved), by: sharer, at: now - 1.day, announced: true)
+    create(:release_share, chat: chat, release: release, user: by, shared_at: at, announced_at: (at if announced))
   end
 
   # A reply under the share, added to the member's review of its release.
@@ -69,22 +76,25 @@ RSpec.describe "Achievements::Rules" do
       reply(olya, quick, at: now - 90.minutes)
       reply(petro, quick, at: now)
       reply(sharer, quick, at: now - 119.minutes)
+      reply(olya, share(at: now - 3.hours), at: now - 150.minutes)
 
-      expect(counts(described_class)).to eq(olya.id => 1)
+      expect(levels(described_class)).to eq(olya.id => 2)
     end
   end
 
   describe Achievements::Rules::Archaeologist do
-    it "counts scores of a share more than 7 days old" do
+    it "counts scores of a share more than 7 days old, not of one from a history import" do
       reply(olya, share(at: now - 8.days), at: now)
+      reply(olya, share(at: now - 20.days), at: now)
       reply(petro, share(at: now - 2.days), at: now)
+      reply(petro, share(at: now - 60.days, announced: false), at: now)
 
       # Answering a fresh re-share of an old release isn't digging.
       release = create(:release, :resolved)
       share(release, at: now - 30.days)
       reply(petro, share(release, by: olya, at: now - 1.day), at: now)
 
-      expect(counts(described_class)).to eq(olya.id => 1)
+      expect(levels(described_class)).to eq(olya.id => 2)
     end
   end
 
@@ -102,6 +112,18 @@ RSpec.describe "Achievements::Rules" do
       reply(petro, share(release(%w[Shoegaze])), at: now)
 
       expect(counts(described_class)).to eq(olya.id => 1, petro.id => 1)
+    end
+  end
+
+  describe Achievements::Rules::LongCritic do
+    it "counts reviews of 200+ characters across all their messages" do
+      fresh = share
+      reply(olya, fresh, at: now - 2.hours, text: "а" * 150)
+      reply(olya, fresh, at: now - 1.hour, text: "б" * 50)
+      reply(olya, share, at: now, text: "в" * 200)
+      reply(petro, fresh, at: now, text: "г" * 199)
+
+      expect(levels(described_class)).to eq(olya.id => 2)
     end
   end
 
@@ -136,8 +158,9 @@ RSpec.describe "Achievements::Rules" do
       reply(olya, fresh, at: now, source: :voice)
       reply(petro, fresh, at: now, source: :video_note)
       reply(sharer, fresh, at: now)
+      reply(olya, share, at: now, source: :voice)
 
-      expect(counts(described_class)).to eq(olya.id => 1, petro.id => 1)
+      expect(levels(described_class)).to eq(olya.id => 2, petro.id => 1)
     end
   end
 end
