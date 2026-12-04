@@ -1,7 +1,7 @@
 module Camerton
   # Camerton's commands in chats with it on: "топ", "дно" (optionally
   # "альбоми"/"пісні", then "за тиждень/місяць/рік"), "оцінки" in reply to a
-  # shared release, "оцінки [альбоми|пісні] <артист>", "артисти", "критики",
+  # shared release, "[мої] оцінки [альбоми|пісні] <артист>", "артисти", "критики",
   # "суперечливі", "статистика", "камертони", "мій смак", "смак з @нік",
   # "що послухати [альбоми|пісні] [жанр або артист] [@нік]" (or "шо послухати"),
   # "жанри", achievements: "ачівки" / "досягнення" and "мої ачівки" /
@@ -21,7 +21,7 @@ module Camerton
     RANKING = /\A(топ|дно)(?: (#{KINDS.keys.join('|')}))?(?: за (#{PERIODS.keys.join('|')}))?\z/
     TASTE_MATCH = /\Aсмак з @(\w+)\z/
     # A lone "оцінки альбоми" is a search for an artist called "альбоми".
-    ARTIST_SCORES = /\Aоцінки(?: (#{KINDS.keys.join('|')}))? (.+)\z/
+    ARTIST_SCORES = /\A(мої )?оцінки(?: (#{KINDS.keys.join('|')}))? (.+)\z/
     # The genre or artist is whatever is left before an optional @нік; it
     # can't hold an @, so "що послухати rock @olya ще щось" isn't ours.
     TO_LISTEN = /\A(?:що|шо) послухати(?: (#{KINDS.keys.join('|')}))?(?: ([^@]+?))?(?: @(\w+))?\z/
@@ -34,7 +34,7 @@ module Camerton
     end
 
     # Returns the reply text (a Response::Html for "що послухати", and for
-    # "оцінки [альбоми|пісні] <артист>" a Response::Batch of them when the
+    # "[мої] оцінки [альбоми|пісні] <артист>" a Response::Batch of them when the
     # list takes more than one message), or nil when the command isn't
     # Camerton's.
     # Expects the command already lowercased, without the bot mention.
@@ -48,7 +48,7 @@ module Camerton
       elsif (match = TO_LISTEN.match(@command))
         to_listen(*match.captures)
       elsif (match = ARTIST_SCORES.match(@command))
-        artist_scores(match[1], match[2].squish)
+        artist_scores(match[2], match[3].squish, mine: match[1].present?)
       else
         case @command
         when "оцінки" then release_card
@@ -74,8 +74,9 @@ module Camerton
       Ranking.new(chat: @chat, best: word == "топ", kind: KINDS[kind], range: range, label: label || "весь час").text
     end
 
-    def artist_scores(kind, artist)
-      messages = ArtistScores.new(chat: @chat, artist: artist, kind: KINDS[kind]).messages.map { |text| Response::Html.new(text: text) }
+    def artist_scores(kind, artist, mine:)
+      scores = ArtistScores.new(chat: @chat, artist: artist, kind: KINDS[kind], user: (@user if mine))
+      messages = scores.messages.map { |text| Response::Html.new(text: text) }
       messages.one? ? messages.first : Response::Batch.new(outcomes: messages)
     end
 
