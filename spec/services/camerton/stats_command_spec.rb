@@ -3,8 +3,8 @@ require "rails_helper"
 RSpec.describe Camerton::StatsCommand do
   let(:chat) { create(:chat, camerton_enabled: true) }
 
-  def command(text, reply_to_message: nil)
-    described_class.new(command: text, chat: chat, reply_to_message: reply_to_message).call
+  def command(text, reply_to_message: nil, user: nil)
+    described_class.new(command: text, chat: chat, user: user, reply_to_message: reply_to_message).call
   end
 
   it "answers топ and дно, with or without a period" do
@@ -114,6 +114,16 @@ RSpec.describe Camerton::StatsCommand do
         expect(reply).to be_a(Response::Html)
         expect(reply.text).to start_with("🎤 Оцінки «queen»: 1 реліз, середня 8")
       end
+    end
+
+    it "lists only the asker's scores for мої оцінки, with or without a kind" do
+      me = create(:user)
+      create(:review, chat: chat, release: share.release, user: me, score: 9)
+      create(:review, chat: chat, release: share.release, score: 3)
+
+      expect(command("мої оцінки queen", user: me).text).to start_with("🎤 Твої оцінки «queen»: 1 реліз, середня 9")
+      expect(command("мої оцінки пісні queen", user: me).text).to start_with("🎤 Твої оцінки «queen»: 1 пісня")
+      expect(command("мої оцінки альбоми queen", user: me).text).to eq("🎤 У тебе нема оцінених альбомів артиста «queen».")
     end
 
     it "limits the artist list to albums or songs" do

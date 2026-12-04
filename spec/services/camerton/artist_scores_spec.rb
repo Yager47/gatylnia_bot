@@ -10,13 +10,13 @@ RSpec.describe Camerton::ArtistScores do
     release
   end
 
-  def messages(artist = "coltrane", kind: nil)
-    described_class.new(chat: chat, artist: artist, kind: kind).messages
+  def messages(artist = "coltrane", kind: nil, user: nil)
+    described_class.new(chat: chat, artist: artist, kind: kind, user: user).messages
   end
 
   # The reply when it fits in one message.
-  def artist_scores(artist = "coltrane", kind: nil)
-    messages(artist, kind: kind).sole
+  def artist_scores(artist = "coltrane", kind: nil, user: nil)
+    messages(artist, kind: kind, user: user).sole
   end
 
   def numbers(message)
@@ -53,6 +53,38 @@ RSpec.describe Camerton::ArtistScores do
     expect(artist_scores(kind: "song")).not_to include("Blue Train")
     expect(artist_scores("naima", kind: "album")).to eq("🎤 Не знайшов оцінених альбомів артиста «naima».")
     expect(artist_scores("nobody", kind: "song")).to eq("🎤 Не знайшов оцінених пісень артиста «nobody».")
+  end
+
+  describe "for one member" do
+    let(:olya) { create(:user) }
+
+    def mine(release, score)
+      create(:review, chat: chat, release: release, user: olya, score: score)
+    end
+
+    it "lists only their scores, best first, with their average and no counts" do
+      mine(scored("Blue Train", 2, 2, kind: :album, year: 1957, message_id: 10), 9)
+      mine(scored("Naima", 10, message_id: 11), 6)
+      scored("Not theirs", 10, message_id: 12)
+      create(:review, chat: chat, release: scored("Just a reply", message_id: 13), user: olya, score: nil)
+
+      expect(artist_scores(user: olya)).to eq(<<~TEXT.strip)
+        🎤 Твої оцінки «coltrane»: 2 релізи, середня 7.5
+
+        1. <a href="https://t.me/c/1234567890/10">💿 John Coltrane — Blue Train</a>, 1957 · 9
+        2. <a href="https://t.me/c/1234567890/11">🎵 John Coltrane — Naima</a> · 6
+      TEXT
+    end
+
+    it "limits to albums or songs and says when they scored nothing by the artist" do
+      mine(scored("Blue Train", kind: :album, message_id: 1), 9)
+      mine(scored("Naima", message_id: 2), 6)
+      scored("Theirs only", 8, message_id: 3)
+
+      expect(artist_scores(kind: "song", user: olya)).to start_with("🎤 Твої оцінки «coltrane»: 1 пісня, середня 6\n")
+      expect(artist_scores("miles", user: olya)).to eq("🎤 У тебе нема оцінених релізів артиста «miles».")
+      expect(artist_scores(user: create(:user))).to eq("🎤 У тебе нема оцінених релізів артиста «coltrane».")
+    end
   end
 
   it "links to the latest share, or the platform for a release only in a ratings import" do
