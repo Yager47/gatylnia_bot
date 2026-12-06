@@ -2,11 +2,15 @@ module Response
   # Replying to someone's message with a signed number gives ("+200") or
   # takes ("-100") that many жмихкоїни; a bare "100" is just a message.
   # Each member can give or take DAILY_BUDGET in total per chat per day:
-  # +300 and -200 use it all up.
+  # +300 and -200 use it all up. A number bigger than what's left gives (or
+  # takes) only what's left and says so.
   class Reply
     include Responder
 
     DAILY_BUDGET = 500
+    # The replied-to message is quoted as the reason up to this many
+    # characters; the Point keeps the full text.
+    REASON_QUOTE_LIMIT = 100
     SIGNED_NUMBER = /\A[+-]\d+\z/
     BUDGET_GONE = "Пʼятихатку жмихкоїнів на сьогодні вже вʼєбано, приходь завтра".freeze
 
@@ -48,26 +52,34 @@ module Response
 
     # Locks the giver's row so two numbers sent at once can't both fit into
     # what's left of the budget.
-    def give(receiver, amount)
+    def give(receiver, asked)
       @user.with_lock do
         left = self.class.left_today(@user, @chat)
-        next over_budget(left) if amount.abs > left
+        next BUDGET_GONE if left.zero?
 
+        amount = asked.clamp(-left, left)
         point = receiver.points.create!(amount: amount, giver: @user, reason: @reply_to_message[:text], chat: @chat)
-        point_answer(point, receiver)
+        answer = point_answer(point, receiver)
+        amount == asked ? answer : "#{answer}\n\n#{partial_note(amount, asked)}"
       end
-    end
-
-    def over_budget(left)
-      return BUDGET_GONE if left.zero?
-
-      "Сьогодні можна вʼєбать ще лише #{Zhmykhcoins.count(left)}, ліміт — пʼятихатка на день"
     end
 
     def point_answer(point, receiver)
       response = "#{@chat.member_names.name(receiver)} отримує #{Zhmykhcoins.count(point.amount, signed: true)}"
-      response += " по причині: \n\"#{point.reason}\"" if point.reason.present?
+      response += " по причині: \n\"#{quote(point.reason)}\"" if point.reason.present?
       response
+    end
+
+    def quote(reason)
+      return reason if reason.length <= REASON_QUOTE_LIMIT
+
+      "#{reason[0, REASON_QUOTE_LIMIT]}..."
+    end
+
+    # "Дав 100 з 300, ..." for a give, "Забрав 100 з 300, ..." for a take.
+    def partial_note(amount, asked)
+      verb = amount.positive? ? "Дав" : "Забрав"
+      "#{verb} #{amount.abs} з #{asked.abs}, бо це все, що в тебе лишалось на сьогодні"
     end
   end
 end
