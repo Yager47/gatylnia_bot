@@ -16,6 +16,20 @@ RSpec.describe Response::Reply do
     expect(Point.sole).to have_attributes(user: receiver, giver: giver, chat: chat, amount: 50, reason: "смішний жарт")
   end
 
+  it "quotes only the first 100 characters of a long reason, but keeps all of it" do
+    long_text = "а" * 100 + "б"
+
+    expect(reply_with("+50", reply_to_message: { from: { id: 777 }, text: long_text }.with_indifferent_access))
+      .to eq("Ольга отримує +50 жмихкоїнів по причині: \n\"#{"а" * 100}...\"")
+    expect(Point.sole.reason).to eq(long_text)
+  end
+
+  it "quotes a reason of exactly 100 characters whole" do
+    text = "а" * 100
+
+    expect(reply_with("+50", reply_to_message: { from: { id: 777 }, text: text }.with_indifferent_access)).to end_with("\"#{text}\"")
+  end
+
   it "calls the receiver by their pseudonym in this chat" do
     receiver.chat_users.find_by!(chat: chat).update!(pseudonym: "Сер Гатило")
 
@@ -47,21 +61,29 @@ RSpec.describe Response::Reply do
         .to start_with("#{giver.name} отримує -500")
     end
 
-    it "counts gives and takes together and refuses what doesn't fit, without creating a point" do
+    it "counts gives and takes together and gives only what's left of a bigger number" do
       reply_with("+300")
       reply_with("-150")
 
-      expect(reply_with("+51")).to eq("Сьогодні можна вʼєбать ще лише 50 жмихкоїнів, ліміт — пʼятихатка на день")
-      expect(reply_with("-51")).to eq("Сьогодні можна вʼєбать ще лише 50 жмихкоїнів, ліміт — пʼятихатка на день")
-      expect(Point.count).to eq(2)
-
-      expect(reply_with("-50")).to start_with("Ольга отримує -50")
+      expect(reply_with("+80")).to eq(
+        "Ольга отримує +50 жмихкоїнів по причині: \n\"смішний жарт\"\n\n" \
+        "Дав 50 з 80, бо це все, що в тебе лишалось на сьогодні"
+      )
+      expect(Point.last).to have_attributes(amount: 50, giver: giver)
       expect(reply_with("+1")).to eq("Пʼятихатку жмихкоїнів на сьогодні вже вʼєбано, приходь завтра")
+      expect(Point.count).to eq(3)
     end
 
-    it "refuses more than 500 at once" do
-      expect(reply_with("+501")).to start_with("Сьогодні можна вʼєбать ще лише 500 жмихкоїнів")
-      expect(Point.count).to eq(0)
+    it "takes only what's left of a bigger negative number" do
+      reply_with("+400")
+
+      expect(reply_with("-300")).to end_with("\n\nЗабрав 100 з 300, бо це все, що в тебе лишалось на сьогодні")
+      expect(Point.last.amount).to eq(-100)
+    end
+
+    it "gives 500 of a bigger number at once" do
+      expect(reply_with("+501")).to start_with("Ольга отримує +500").and end_with("Дав 500 з 501, бо це все, що в тебе лишалось на сьогодні")
+      expect(Point.sole.amount).to eq(500)
     end
 
     it "starts over at Kyiv midnight" do
