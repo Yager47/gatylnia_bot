@@ -66,6 +66,18 @@ RSpec.describe AnnounceReleaseJob do
     expect(described_class).to have_been_enqueued.with(share)
   end
 
+  it "retries without announcing when Apple is temporarily unavailable" do
+    share.update!(release: create(:release, :apple_music))
+    allow(Camerton::Platforms::AppleMusic).to receive(:source_metadata)
+      .and_raise(Camerton::Itunes::TransientError, "iTunes answered 503")
+
+    described_class.perform_now(share)
+
+    expect(share.release.reload).to be_pending
+    expect(fake_telegram.sent_messages).to be_empty
+    expect(described_class).to have_been_enqueued.with(share)
+  end
+
   it "retries when Telegram is unreachable, keeping the looked-up names" do
     share.release.update!(status: :resolved, artist: "Queen", title: "Bohemian Rhapsody")
     allow(fake_telegram).to receive(:send_message).and_raise(Faraday::ConnectionFailed, "Telegram unreachable")

@@ -50,7 +50,14 @@ RSpec.describe Camerton::ShareAnnouncement do
       release = build(:release, :album, status: :unresolvable)
 
       expect(described_class.new(build(:release_share, release: release)).text)
-        .to eq("💿 Альбом: назву на YouTube не знайшов, але відгуки приймаю.")
+        .to eq("💿 Альбом: назву на YouTube Music не знайшов, але відгуки приймаю.")
+    end
+
+    it "names the platform the link is from" do
+      release = build(:release, :apple_music, status: :unresolvable)
+
+      expect(described_class.new(build(:release_share, release: release)).text)
+        .to eq("🎵 Пісня: назву на Apple Music не знайшов, але відгуки приймаю.")
     end
   end
 

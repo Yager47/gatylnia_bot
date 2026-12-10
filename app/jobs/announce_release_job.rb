@@ -7,6 +7,7 @@ class AnnounceReleaseJob < ApplicationJob
   # A release still pending after the last attempt stays pending and its share
   # unannounced; sharing it again starts a new lookup.
   retry_on Camerton::YoutubeOembed::TransientError,
+    Camerton::Itunes::TransientError,
     OpenAI::Errors::APIConnectionError,
     OpenAI::Errors::InternalServerError,
     OpenAI::Errors::RateLimitError,

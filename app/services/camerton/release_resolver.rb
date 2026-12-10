@@ -1,5 +1,6 @@
 module Camerton
-  # Fills in a pending release's artist and title from its platform (the
+  # Fills in a pending release's artist and title from its platform, tidied
+  # by ReleaseNameCleaner when the platform's names are raw (the
   # title without edition notes such as "(2022 Remaster)"), then
   # merges it into another release of the same name, if there is one
   # (ReleaseMerge): its shares then belong to that release.
@@ -14,10 +15,11 @@ module Camerton
     def call
       return unless @release.pending?
 
-      source = Links.platform(@release.platform).source_metadata(@release)
+      platform = Links.platform(@release.platform)
+      source = platform.source_metadata(@release)
       return @release.update!(status: :unresolvable) unless source
 
-      name = cleaner.call(kind: @release.kind, source: source)
+      name = platform.names(source) || cleaner.call(kind: @release.kind, source: source)
       @release.update!(
         status: :resolved,
         artist: name.artist.presence,
