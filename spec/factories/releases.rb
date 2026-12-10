@@ -16,5 +16,13 @@ FactoryBot.define do
       sequence(:external_id) { |n| format("OLAK5uy_album%08d", n) }
       url { "https://music.youtube.com/playlist?list=#{external_id}" }
     end
+
+    # After :album when combined (:album, :apple_music): the later trait wins
+    # the id and URL.
+    trait :apple_music do
+      platform { "apple_music" }
+      sequence(:external_id) { |n| (1_500_000_000 + n).to_s }
+      url { "https://music.apple.com/ua/#{kind.to_s == 'album' ? 'album' : 'song'}/#{external_id}" }
+    end
   end
 end

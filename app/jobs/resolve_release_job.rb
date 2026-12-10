@@ -4,6 +4,7 @@ class ResolveReleaseJob < ApplicationJob
   queue_as :default
 
   retry_on Camerton::YoutubeOembed::TransientError,
+    Camerton::Itunes::TransientError,
     OpenAI::Errors::APIConnectionError,
     OpenAI::Errors::InternalServerError,
     OpenAI::Errors::RateLimitError,

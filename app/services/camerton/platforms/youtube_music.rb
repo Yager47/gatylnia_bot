@@ -2,6 +2,7 @@ module Camerton
   module Platforms
     module YoutubeMusic
       NAME = "youtube_music".freeze
+      LABEL = "YouTube Music".freeze
       HOST = "music.youtube.com".freeze
       VIDEO_ID = /\A[A-Za-z0-9_-]{11}\z/
       # Albums are auto-generated playlists with this prefix; other playlists
@@ -34,6 +35,12 @@ module Camerton
 
         author = release.album? ? first_track_author(data, oembed) : data["author_name"]
         SourceMetadata.new(title: data["title"], author: author)
+      end
+
+      # YouTube's names are raw ("Queen – Bohemian Rhapsody (Official
+      # Video)", "Queen - Topic"): nil leaves them to ReleaseNameCleaner.
+      def self.names(_source)
+        nil
       end
 
       def self.song(video_id)

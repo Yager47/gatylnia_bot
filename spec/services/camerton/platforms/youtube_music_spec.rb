@@ -1,6 +1,12 @@
 require "rails_helper"
 
 RSpec.describe Camerton::Platforms::YoutubeMusic do
+  describe ".names" do
+    it "leaves YouTube's raw names to the AI cleaner" do
+      expect(described_class.names(Camerton::SourceMetadata.new(title: "Queen – Bohemian Rhapsody", author: "Queen Official"))).to be_nil
+    end
+  end
+
   describe ".source_metadata" do
     let(:oembed) { instance_double(Camerton::YoutubeOembed) }
 

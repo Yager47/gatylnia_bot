@@ -65,6 +65,34 @@ RSpec.describe Camerton::ReleaseResolver do
     expect(release.reload).to have_attributes(status: "resolved", artist: nil, title: source.title)
   end
 
+  context "with an Apple Music release" do
+    let(:release) { create(:release, :album, :apple_music) }
+
+    before do
+      allow(Camerton::Platforms::AppleMusic).to receive(:source_metadata).with(release)
+        .and_return(Camerton::SourceMetadata.new(title: "Hope - EP", author: "Kalush Orchestra"))
+      allow(cleaner).to receive(:call)
+    end
+
+    it "takes Apple's names without asking the model" do
+      resolve
+
+      expect(release.reload).to have_attributes(
+        status: "resolved", artist: "Kalush Orchestra", title: "Hope",
+        source_title: "Hope - EP", source_author: "Kalush Orchestra"
+      )
+      expect(cleaner).not_to have_received(:call)
+    end
+
+    it "merges it into the same album shared from YouTube Music" do
+      earlier = create(:release, :resolved, :album, artist: "Kalush Orchestra", title: "Hope")
+
+      resolve
+
+      expect(release.reload.merged_into).to eq(earlier)
+    end
+  end
+
   it "marks the release unresolvable without asking the model when the platform has nothing" do
     allow(Camerton::Platforms::YoutubeMusic).to receive(:source_metadata).and_return(nil)
     allow(cleaner).to receive(:call)

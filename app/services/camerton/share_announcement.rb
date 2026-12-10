@@ -33,7 +33,7 @@ module Camerton
         if @release.resolved?
           [ Formatting.release(@release), Formatting.kind(@release), *discogs_details ].join(" · ")
         else
-          "#{Formatting::ICONS.fetch(@release.kind)} #{Formatting.kind(@release).capitalize}: назву на YouTube не знайшов, але відгуки приймаю."
+          "#{Formatting::ICONS.fetch(@release.kind)} #{Formatting.kind(@release).capitalize}: назву на #{Links.platform(@release.platform)::LABEL} не знайшов, але відгуки приймаю."
         end
 
       [ text, history ].compact.join(" · ")
