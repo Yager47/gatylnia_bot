@@ -22,10 +22,12 @@ class AnnounceReleaseJob < ApplicationJob
   def perform(share)
     Camerton::ReleaseResolver.new(share.release).call
     share.reload # the release may have been merged into another one
-    Camerton::CrossLinker.new(share.release).call
-    share.reload # finding a link may have merged it too
     Camerton::DiscogsDetails.new(share.release).call
     Camerton::ShareAnnouncement.new(share).deliver
+    # The reply doesn't wait for the other platforms (MusicBrainz alone
+    # takes a few seconds): their links are added to it once found.
+    Camerton::CrossLinker.new(share.release).call
+    Camerton::ShareAnnouncement.new(share.reload).update_links
     # Achievements count shares by their Discogs year, known only now.
     CheckAchievementsJob.perform_later(share.chat)
   end

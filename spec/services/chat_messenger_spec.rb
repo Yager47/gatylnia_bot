@@ -96,6 +96,37 @@ RSpec.describe ChatMessenger do
     expect(fake_telegram.sent_messages.sole[:link_preview_options].to_h).to eq(is_disabled: true)
   end
 
+  describe "#edit" do
+    let(:message) { chat.messages.create!(role: :assistant, content: "new <b>text</b>", telegram_message_id: 77) }
+
+    def edit_error(description, status: 400)
+      response = instance_double(Faraday::Response, status: status, body: { ok: false, error_code: status, description: description }.to_json)
+      Telegram::Bot::Exceptions::ResponseError.new(response: response)
+    end
+
+    it "replaces the text of a sent message" do
+      described_class.new(chat: chat).edit(message, parse_mode: "HTML", link_preview: false)
+
+      edited = fake_telegram.edited_messages.sole
+      expect(edited).to include(chat_id: chat.telegram_id, message_id: 77, text: "new <b>text</b>", parse_mode: "HTML")
+      expect(edited[:link_preview_options].to_h).to eq(is_disabled: true)
+    end
+
+    it "ignores a message that is gone or already has this text" do
+      [ "Bad Request: message is not modified", "Bad Request: message to edit not found" ].each do |description|
+        allow(fake_telegram).to receive(:edit_message_text).and_raise(edit_error(description))
+
+        expect { described_class.new(chat: chat).edit(message) }.not_to raise_error
+      end
+    end
+
+    it "raises other Telegram errors" do
+      allow(fake_telegram).to receive(:edit_message_text).and_raise(edit_error("Forbidden: bot was kicked", status: 403))
+
+      expect { described_class.new(chat: chat).edit(message) }.to raise_error(Telegram::Bot::Exceptions::ResponseError)
+    end
+  end
+
   describe "long content" do
     let(:limit) { described_class::MAX_LENGTH }
 
