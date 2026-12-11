@@ -5,10 +5,11 @@ class FakeTelegramClient
   SentMessage = Struct.new(:message_id, keyword_init: true)
 
   # calls: every API call in order, as [method_name, params].
-  attr_reader :sent_messages, :calls
+  attr_reader :sent_messages, :edited_messages, :calls
 
   def initialize
     @sent_messages = []
+    @edited_messages = []
     @calls = []
     @next_message_id = 1000
   end
@@ -22,6 +23,12 @@ class FakeTelegramClient
     @sent_messages << params
     @next_message_id += 1
     SentMessage.new(message_id: @next_message_id)
+  end
+
+  def edit_message_text(**params)
+    @calls << [ :edit_message_text, params ]
+    @edited_messages << params
+    true
   end
 
   # file_path is the location to download from (https://core.telegram.org/bots/api#getfile).

@@ -6,6 +6,9 @@ class ChatMessenger
   # longer content goes out as several messages. For HTML, Telegram counts the
   # text after parsing, so tags and link URLs don't count.
   MAX_LENGTH = 4000
+  # Edit errors that leave nothing to do: the text is already this, or the
+  # message was deleted.
+  STALE_EDIT = /message is not modified|message to edit not found/
 
   def initialize(chat:, client: TelegramClient.build)
     @chat = chat
@@ -27,6 +30,18 @@ class ChatMessenger
       send_text(text, reply_to: (reply_to if index.zero?), parse_mode: parse_mode, link_preview: link_preview)
     end
     message.update!(telegram_message_id: ids.first) if ids.first
+  end
+
+  # Replaces the text of a message already sent (one that fit in a single
+  # Telegram message) with its current content.
+  def edit(message, parse_mode: nil, link_preview: true)
+    params = { chat_id: @chat.telegram_id, message_id: message.telegram_message_id, text: message.content }
+    params[:parse_mode] = parse_mode if parse_mode
+    params[:link_preview_options] = Telegram::Bot::Types::LinkPreviewOptions.new(is_disabled: true) unless link_preview
+
+    @bot.api.edit_message_text(**params)
+  rescue Telegram::Bot::Exceptions::ResponseError => e
+    raise unless STALE_EDIT.match?(e.data["description"].to_s)
   end
 
   private

@@ -3,6 +3,11 @@ require "rails_helper"
 RSpec.describe AnnounceReleaseJob do
   let(:share) { create(:release_share, release: create(:release)) }
 
+  # The reply's names, without the links line (ShareAnnouncement's specs).
+  def announced_names
+    fake_telegram.sent_messages.sole[:text].lines.first.chomp
+  end
+
   before do
     allow_any_instance_of(Camerton::Discogs).to receive(:search_masters).and_return([])
     allow_any_instance_of(Camerton::CrossLinker).to receive(:call)
@@ -17,19 +22,22 @@ RSpec.describe AnnounceReleaseJob do
     described_class.perform_now(share)
 
     expect(share.release.reload).to be_resolved
-    expect(fake_telegram.sent_messages.sole[:text]).to eq("🎵 Rick Astley — Never Gonna Give You Up · пісня")
+    expect(announced_names).to eq("🎵 Rick Astley — Never Gonna Give You Up · пісня")
     expect(CheckAchievementsJob).to have_been_enqueued.with(share.chat)
   end
 
-  it "looks for the release on the other platforms before announcing it" do
+  it "replies first, then adds the links found on the other platforms to the reply" do
     share.release.update!(status: :resolved, artist: "Queen", title: "Bohemian Rhapsody")
-    linked = []
-    allow_any_instance_of(Camerton::CrossLinker).to receive(:call) { linked << fake_telegram.sent_messages.size }
+    sent_before_linking = nil
+    allow_any_instance_of(Camerton::CrossLinker).to receive(:call) do
+      sent_before_linking = fake_telegram.sent_messages.size
+      create(:release, :resolved, :apple_music, merged_into: share.release)
+    end
 
     described_class.perform_now(share)
 
-    expect(linked).to eq([ 0 ])
-    expect(fake_telegram.sent_messages.size).to eq(1)
+    expect(sent_before_linking).to eq(1)
+    expect(fake_telegram.edited_messages.sole[:text]).to include(">Apple Music</a>")
   end
 
   it "announces a duplicate link as the release it was merged into, with its history" do
@@ -55,8 +63,7 @@ RSpec.describe AnnounceReleaseJob do
 
     described_class.perform_now(share)
 
-    expect(fake_telegram.sent_messages.sole[:text])
-      .to eq("🎵 Queen — Bohemian Rhapsody · пісня · A Night At The Opera, 1975 · Hard Rock, Art Rock")
+    expect(announced_names).to eq("🎵 Queen — Bohemian Rhapsody · пісня · A Night At The Opera, 1975 · Hard Rock, Art Rock")
   end
 
   it "announces without Discogs details when Discogs fails" do
@@ -65,7 +72,7 @@ RSpec.describe AnnounceReleaseJob do
 
     described_class.perform_now(share)
 
-    expect(fake_telegram.sent_messages.sole[:text]).to eq("🎵 Queen — Bohemian Rhapsody · пісня")
+    expect(announced_names).to eq("🎵 Queen — Bohemian Rhapsody · пісня")
     expect(described_class).not_to have_been_enqueued
   end
 

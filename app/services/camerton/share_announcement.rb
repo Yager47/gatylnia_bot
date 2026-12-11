@@ -2,9 +2,12 @@ module Camerton
   # The bot's reply to a shared link, naming the release so people see the
   # link was understood: "🎵 Queen — Bohemian Rhapsody · пісня". Discogs adds
   # the album, year and styles when it found them; a re-share adds when it was
-  # first shared here and its average score.
+  # first shared here and its average score. A second line links the
+  # release on every platform it's known on (CrossLinker adds the others
+  # after the reply is sent; update_links then edits it).
   class ShareAnnouncement
     STYLES_SHOWN = 2
+    LINK_ORDER = [ Platforms::YoutubeMusic, Platforms::AppleMusic, Platforms::Spotify ].freeze
 
     def initialize(share)
       @share = share
@@ -21,13 +24,35 @@ module Camerton
         next if @share.announced_at
 
         chat = @share.chat
-        reply = chat.messages.create!(role: :assistant, content: text)
-        ChatMessenger.new(chat: chat).deliver(reply, reply_to: @share.telegram_message_id)
+        reply = chat.messages.create!(role: :assistant, content: html)
+        ChatMessenger.new(chat: chat).deliver(reply, reply_to: @share.telegram_message_id, parse_mode: "HTML", link_preview: false)
         # Replies to the announcement count as feedback too (ReviewRecorder).
         @share.update!(announced_at: Time.current, announcement_telegram_message_id: reply.telegram_message_id)
       end
     end
 
+    # Edits the sent reply when the release's links changed since. The
+    # stored text changes only once Telegram has the new one, so a retry
+    # after a failed edit tries again.
+    def update_links
+      return unless @share.announced_at && @share.announcement_telegram_message_id
+
+      chat = @share.chat
+      reply = chat.messages.find_by(role: :assistant, telegram_message_id: @share.announcement_telegram_message_id)
+      current = html
+      return if reply.nil? || reply.content == current
+
+      reply.content = current
+      ChatMessenger.new(chat: chat).edit(reply, parse_mode: "HTML", link_preview: false)
+      reply.save!
+    end
+
+    # The whole reply, as Telegram HTML.
+    def html
+      [ ERB::Util.html_escape(text), links_line ].compact.join("\n")
+    end
+
+    # The first line, as plain text.
     def text
       text =
         if @release.resolved?
@@ -40,6 +65,21 @@ module Camerton
     end
 
     private
+
+    # "YouTube Music · Apple Music · Spotify", each a link: the release's own
+    # link on its platform, else the oldest link merged into it. Nil while
+    # the release has no name.
+    def links_line
+      return unless @release.resolved?
+
+      by_platform = [ @release, *Release.where(merged_into_id: @release.id).order(:id) ]
+        .group_by(&:platform).transform_values(&:first)
+
+      LINK_ORDER.filter_map do |platform|
+        release = by_platform[platform::NAME]
+        %(<a href="#{ERB::Util.html_escape(release.url)}">#{platform::LABEL}</a>) if release
+      end.join(" · ")
+    end
 
     # "A Night At The Opera, 1975", "Hard Rock, Art Rock": the album and year
     # (an album's own year), then two styles, or genres when it has none.
