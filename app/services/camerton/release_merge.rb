@@ -16,13 +16,18 @@ module Camerton
       EditionNotes.strip(title).downcase
     end
 
-    def initialize(release)
+    # into: the release to merge into, whatever the names (CrossLinker knows
+    # two links are one release); by default the oldest of the same name.
+    def initialize(release, into: nil)
       @release = release
+      @into = into
     end
 
     # The release this one would merge into, or nil.
     def target
-      return unless @release.resolved? && @release.merged_into_id.nil? && @release.artist.present? && @release.title.present?
+      return if @release.merged_into_id
+      return (@into unless @into == @release) if @into
+      return unless @release.resolved? && @release.artist.present? && @release.title.present?
 
       # Same artist in SQL, then the titles here: an artist has few releases.
       title = self.class.base_title(@release.title)
@@ -45,6 +50,8 @@ module Camerton
         next unless (found = target)
 
         @release.shares.update_all(release_id: found.id, updated_at: Time.current)
+        # Links already merged into this release: one step, never a chain.
+        Release.where(merged_into_id: @release.id).update_all(merged_into_id: found.id, updated_at: Time.current)
         to_rescore = move_reviews(found)
         move_skips(found)
         @release.update!(merged_into: found)

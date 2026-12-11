@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_02_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -177,6 +177,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_02_150000) do
     t.string "styles", array: true
     t.datetime "discogs_checked_at"
     t.bigint "merged_into_id"
+    t.datetime "cross_links_checked_at"
     t.index ["merged_into_id"], name: "index_releases_on_merged_into_id"
     t.index ["platform", "external_id"], name: "index_releases_on_platform_and_external_id", unique: true
   end
