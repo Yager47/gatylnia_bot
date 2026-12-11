@@ -38,9 +38,9 @@ module Camerton
 
     private
 
-    # "3 релізи з оцінкою 8–10", or "10 випадкових із 37 …" when picked.
+    # "3 релізи з оцінкою 8–10", or "10 випадкових релізів із 37 …" when picked.
     def summary(count)
-      return "#{SHOWN} випадкових із #{count} з оцінкою 8–10" if count > SHOWN
+      return "#{SHOWN} випадкових #{ArtistScores::NOUNS.fetch(@kind).last} із #{count} з оцінкою 8–10" if count > SHOWN
 
       "#{Plural.count(count, *ArtistScores::NOUNS.fetch(@kind))} з оцінкою 8–10"
     end

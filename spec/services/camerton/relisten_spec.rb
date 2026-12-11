@@ -39,7 +39,8 @@ RSpec.describe Camerton::Relisten do
     first = text(random: Random.new(1))
     second = text(random: Random.new(2))
 
-    expect(first).to start_with("🔁 Що переслухати: 10 випадкових із 15 з оцінкою 8–10\n\n")
+    expect(first).to start_with("🔁 Що переслухати: 10 випадкових релізів із 15 з оцінкою 8–10\n\n")
+    expect(text(kind: "album")).to start_with("🔁 Що переслухати (альбоми): 10 випадкових альбомів із 15 з оцінкою 8–10\n\n")
     expect(listed_titles(first).size).to eq(10)
     expect(listed_titles(first).uniq.size).to eq(10)
     expect(listed_titles(first).to_set).not_to eq(listed_titles(second).to_set)
