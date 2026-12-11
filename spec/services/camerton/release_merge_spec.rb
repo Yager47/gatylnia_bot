@@ -126,4 +126,31 @@ RSpec.describe Camerton::ReleaseMerge do
     expect(Release.find_for(link)).to eq(original)
     expect(Release.find_or_create_for(link)).to eq(original)
   end
+
+  describe "into a given release" do
+    let(:other) { create(:release, :resolved, artist: "Rick Astley", title: "Never Gonna Give You Up") }
+
+    it "merges whatever the names, moving shares" do
+      share = create(:release_share, chat: chat, release: other)
+
+      expect(described_class.new(other, into: original).call).to eq(original)
+      expect(share.reload.release).to eq(original)
+      expect(other.reload.merged_into).to eq(original)
+    end
+
+    it "does nothing into itself or for a release already merged" do
+      expect(described_class.new(original, into: original).call).to be_nil
+
+      merge
+      expect(described_class.new(duplicate, into: other).call).to be_nil
+    end
+  end
+
+  it "moves the links of the merged release along, so merges never chain" do
+    link = create(:release, :resolved, merged_into: duplicate)
+
+    merge
+
+    expect(link.reload.merged_into).to eq(original)
+  end
 end

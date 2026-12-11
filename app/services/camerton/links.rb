@@ -5,14 +5,12 @@ module Camerton
     URL = %r{https?://[^\s<>"]+}
 
     def self.first_in(message)
-      candidate_urls(message).each do |url|
-        PLATFORMS.each_value do |platform|
-          link = platform.parse(url)
-          return link if link
-        end
-      end
+      candidate_urls(message).lazy.filter_map { |url| parse(url) }.first
+    end
 
-      nil
+    # The Link for one URL on any supported platform, or nil.
+    def self.parse(url)
+      PLATFORMS.each_value.lazy.filter_map { |platform| platform.parse(url) }.first
     end
 
     def self.platform(name)

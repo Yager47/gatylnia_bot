@@ -50,4 +50,30 @@ RSpec.describe Camerton::Itunes do
       expect { itunes.lookup("1559885421", country: "ua") }.to raise_error(described_class::TransientError, /OpenTimeout/)
     end
   end
+
+  describe "#search" do
+    it "searches one store for albums or songs and returns all results" do
+      results = [
+        { "artistName" => "Kendrick Lamar", "collectionName" => "DAMN. COLLECTORS EDITION." },
+        { "artistName" => "Kendrick Lamar", "collectionName" => "DAMN." }
+      ]
+      apple_answers(200, { resultCount: 2, results: results }.to_json)
+
+      expect(itunes.search("Kendrick Lamar DAMN.", entity: "album", country: "ua")).to eq(results)
+      expect(itunes).to have_received(:request)
+        .with(URI("https://itunes.apple.com/search?term=Kendrick+Lamar+DAMN.&entity=album&country=ua&limit=10"))
+    end
+
+    it "returns no results when Apple rejects the request" do
+      apple_answers(400)
+
+      expect(itunes.search("x", entity: "song", country: "ua")).to eq([])
+    end
+
+    it "raises a transient error when rate limited" do
+      apple_answers(403)
+
+      expect { itunes.search("x", entity: "song", country: "ua") }.to raise_error(described_class::TransientError)
+    end
+  end
 end

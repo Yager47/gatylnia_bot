@@ -3,7 +3,10 @@ require "rails_helper"
 RSpec.describe AnnounceReleaseJob do
   let(:share) { create(:release_share, release: create(:release)) }
 
-  before { allow_any_instance_of(Camerton::Discogs).to receive(:search_masters).and_return([]) }
+  before do
+    allow_any_instance_of(Camerton::Discogs).to receive(:search_masters).and_return([])
+    allow_any_instance_of(Camerton::CrossLinker).to receive(:call)
+  end
 
   it "looks the release up, then announces it" do
     allow(Camerton::Platforms::YoutubeMusic).to receive(:source_metadata)
@@ -16,6 +19,17 @@ RSpec.describe AnnounceReleaseJob do
     expect(share.release.reload).to be_resolved
     expect(fake_telegram.sent_messages.sole[:text]).to eq("🎵 Rick Astley — Never Gonna Give You Up · пісня")
     expect(CheckAchievementsJob).to have_been_enqueued.with(share.chat)
+  end
+
+  it "looks for the release on the other platforms before announcing it" do
+    share.release.update!(status: :resolved, artist: "Queen", title: "Bohemian Rhapsody")
+    linked = []
+    allow_any_instance_of(Camerton::CrossLinker).to receive(:call) { linked << fake_telegram.sent_messages.size }
+
+    described_class.perform_now(share)
+
+    expect(linked).to eq([ 0 ])
+    expect(fake_telegram.sent_messages.size).to eq(1)
   end
 
   it "announces a duplicate link as the release it was merged into, with its history" do

@@ -22,6 +22,8 @@ class AnnounceReleaseJob < ApplicationJob
   def perform(share)
     Camerton::ReleaseResolver.new(share.release).call
     share.reload # the release may have been merged into another one
+    Camerton::CrossLinker.new(share.release).call
+    share.reload # finding a link may have merged it too
     Camerton::DiscogsDetails.new(share.release).call
     Camerton::ShareAnnouncement.new(share).deliver
     # Achievements count shares by their Discogs year, known only now.

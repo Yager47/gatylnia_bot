@@ -64,6 +64,13 @@ RSpec.describe Camerton::Links do
     end
   end
 
+  describe ".parse" do
+    it "reads one URL on any platform" do
+      expect(described_class.parse("https://open.spotify.com/album/4eLPsYPBmXABThSJ821sqY")).to have_attributes(platform: "spotify", kind: :album)
+      expect(described_class.parse("https://example.com")).to be_nil
+    end
+  end
+
   it "returns nil for a message without text" do
     expect(first_in(voice: { file_id: "x" })).to be_nil
   end

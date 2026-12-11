@@ -44,7 +44,11 @@ module Camerton
       # Apple's names are already clean, so no AI cleaner: only its " - EP"
       # and " - Single" marks go.
       def self.names(source)
-        ReleaseNameCleaner::Result.new(artist: source.author, title: source.title.to_s.sub(KIND_MARK, ""))
+        ReleaseNameCleaner::Result.new(artist: source.author, title: without_kind_mark(source.title))
+      end
+
+      def self.without_kind_mark(title)
+        title.to_s.sub(KIND_MARK, "")
       end
 
       def self.link(store, kind, id)
