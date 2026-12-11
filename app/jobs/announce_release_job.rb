@@ -8,6 +8,7 @@ class AnnounceReleaseJob < ApplicationJob
   # unannounced; sharing it again starts a new lookup.
   retry_on Camerton::YoutubeOembed::TransientError,
     Camerton::Itunes::TransientError,
+    Camerton::SpotifyPage::TransientError,
     OpenAI::Errors::APIConnectionError,
     OpenAI::Errors::InternalServerError,
     OpenAI::Errors::RateLimitError,

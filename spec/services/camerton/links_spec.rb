@@ -26,6 +26,12 @@ RSpec.describe Camerton::Links do
     expect(link).to have_attributes(platform: "apple_music", kind: :album, external_id: "1559885420")
   end
 
+  it "finds a Spotify link" do
+    link = first_in(text: "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT?si=x")
+
+    expect(link).to have_attributes(platform: "spotify", kind: :song, external_id: "4cOdK2wGLETKBW3PvgPWqT")
+  end
+
   it "finds a link in a caption" do
     expect(first_in(caption: "https://music.youtube.com/watch?v=lYBUbBu4W08")).to have_attributes(kind: :song)
   end
