@@ -46,7 +46,8 @@ RSpec.describe Response::Help do
 
     lines.each { |line| expect(line).to match(/\A• (<b>|\p{Lu})/), line }
     expect(help).to include("• <b>@test_bot оцінки</b> (відповіддю на реліз) — хто як його оцінив")
-    expect(help).to include("• Посилання з music.youtube.com — запишу пісню чи альбом")
+    expect(help).to include("• Посилання з YouTube Music, Apple Music чи Spotify — запишу пісню чи альбом")
+    expect(help).to include("що (шо) переслухати [альбоми|пісні]")
   end
 
   it "escapes HTML in the text" do

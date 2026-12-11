@@ -4,6 +4,7 @@ module Camerton
   # shared release, "[мої] оцінки [альбоми|пісні] <артист>", "артисти", "критики",
   # "суперечливі", "статистика", "камертони", "мій смак", "смак з @нік",
   # "що послухати [альбоми|пісні] [жанр або артист] [@нік]" (or "шо послухати"),
+  # "що переслухати [альбоми|пісні]" (or "шо переслухати"),
   # "жанри", achievements: "ачівки" / "досягнення" and "мої ачівки" /
   # "мої досягнення", and "пропусти" (SKIP) in reply to a shared release.
   class StatsCommand
@@ -24,6 +25,7 @@ module Camerton
     ARTIST_SCORES = /\A(мої )?оцінки(?: (#{KINDS.keys.join('|')}))? (.+)\z/
     # The genre or artist is whatever is left before an optional @нік; it
     # can't hold an @, so "що послухати rock @olya ще щось" isn't ours.
+    RELISTEN = /\A(?:що|шо) переслухати(?: (#{KINDS.keys.join('|')}))?\z/
     TO_LISTEN = /\A(?:що|шо) послухати(?: (#{KINDS.keys.join('|')}))?(?: ([^@]+?))?(?: @(\w+))?\z/
 
     def initialize(command:, chat:, user: nil, reply_to_message: nil)
@@ -33,9 +35,10 @@ module Camerton
       @reply_to_message = reply_to_message
     end
 
-    # Returns the reply text (a Response::Html for "що послухати", and for
-    # "[мої] оцінки [альбоми|пісні] <артист>" a Response::Batch of them when the
-    # list takes more than one message), or nil when the command isn't
+    # Returns the reply text (a Response::Html for "що послухати" and "що
+    # переслухати", and for "[мої] оцінки [альбоми|пісні] <артист>" a
+    # Response::Batch of them when the list takes more than one message), or
+    # nil when the command isn't
     # Camerton's.
     # Expects the command already lowercased, without the bot mention.
     def call
@@ -45,6 +48,8 @@ module Camerton
         ranking(*match.captures)
       elsif (match = TASTE_MATCH.match(@command))
         taste_match(match[1])
+      elsif (match = RELISTEN.match(@command))
+        Response::Html.new(text: Relisten.new(chat: @chat, user: @user, kind: KINDS[match[1]]).text)
       elsif (match = TO_LISTEN.match(@command))
         to_listen(*match.captures)
       elsif (match = ARTIST_SCORES.match(@command))
