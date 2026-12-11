@@ -65,6 +65,18 @@ RSpec.describe Camerton::ReleaseResolver do
     expect(release.reload).to have_attributes(status: "resolved", artist: nil, title: source.title)
   end
 
+  it "takes Spotify's names without asking the model" do
+    release = create(:release, :spotify)
+    allow(Camerton::Platforms::Spotify).to receive(:source_metadata).with(release)
+      .and_return(Camerton::SourceMetadata.new(title: "Never Gonna Give You Up", author: "Rick Astley"))
+    allow(cleaner).to receive(:call)
+
+    described_class.new(release, cleaner: cleaner).call
+
+    expect(release.reload).to have_attributes(status: "resolved", artist: "Rick Astley", title: "Never Gonna Give You Up")
+    expect(cleaner).not_to have_received(:call)
+  end
+
   context "with an Apple Music release" do
     let(:release) { create(:release, :album, :apple_music) }
 

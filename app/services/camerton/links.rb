@@ -1,7 +1,7 @@
 module Camerton
   # Finds the first supported music link in a Telegram message.
   module Links
-    PLATFORMS = [ Platforms::YoutubeMusic, Platforms::AppleMusic ].index_by { |platform| platform::NAME }.freeze
+    PLATFORMS = [ Platforms::YoutubeMusic, Platforms::AppleMusic, Platforms::Spotify ].index_by { |platform| platform::NAME }.freeze
     URL = %r{https?://[^\s<>"]+}
 
     def self.first_in(message)

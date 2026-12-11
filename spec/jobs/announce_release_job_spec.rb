@@ -66,6 +66,18 @@ RSpec.describe AnnounceReleaseJob do
     expect(described_class).to have_been_enqueued.with(share)
   end
 
+  it "retries without announcing when Spotify is temporarily unavailable" do
+    share.update!(release: create(:release, :spotify))
+    allow(Camerton::Platforms::Spotify).to receive(:source_metadata)
+      .and_raise(Camerton::SpotifyPage::TransientError, "Spotify answered 503")
+
+    described_class.perform_now(share)
+
+    expect(share.release.reload).to be_pending
+    expect(fake_telegram.sent_messages).to be_empty
+    expect(described_class).to have_been_enqueued.with(share)
+  end
+
   it "retries without announcing when Apple is temporarily unavailable" do
     share.update!(release: create(:release, :apple_music))
     allow(Camerton::Platforms::AppleMusic).to receive(:source_metadata)

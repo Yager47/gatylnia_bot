@@ -24,5 +24,12 @@ FactoryBot.define do
       sequence(:external_id) { |n| (1_500_000_000 + n).to_s }
       url { "https://music.apple.com/ua/#{kind.to_s == 'album' ? 'album' : 'song'}/#{external_id}" }
     end
+
+    # After :album when combined, like :apple_music.
+    trait :spotify do
+      platform { "spotify" }
+      sequence(:external_id) { |n| format("spotify%015d", n) }
+      url { "https://open.spotify.com/#{kind.to_s == 'album' ? 'album' : 'track'}/#{external_id}" }
+    end
   end
 end
