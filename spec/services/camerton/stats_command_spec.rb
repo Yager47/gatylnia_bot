@@ -47,6 +47,30 @@ RSpec.describe Camerton::StatsCommand do
     expect(command("топ")).to be_nil
   end
 
+  describe "що переслухати" do
+    let(:me) { create(:user, first_name: "Me", last_name: nil, chats: [ chat ]) }
+
+    def ask(text)
+      described_class.new(command: text, chat: chat, user: me).call
+    end
+
+    it "lists the asker's releases scored 8 to 10, as HTML, with \"шо\" too" do
+      create(:review, chat: chat, user: me, release: create(:release, :resolved), score: 9)
+
+      expect(ask("що переслухати")).to be_a(Response::Html).and have_attributes(text: start_with("🔁 Що переслухати:"))
+      expect(ask("шо переслухати").text).to start_with("🔁 Що переслухати:")
+    end
+
+    it "keeps only albums or only songs" do
+      expect(ask("що переслухати альбоми").text).to eq("🔁 Ще нема альбомів з оцінкою 8–10.")
+      expect(ask("шо переслухати пісні").text).to eq("🔁 Ще нема пісень з оцінкою 8–10.")
+    end
+
+    it "leaves other words after it to others" do
+      expect(ask("що переслухати rock")).to be_nil
+    end
+  end
+
   describe "що послухати" do
     let(:me) { create(:user, first_name: "Me", last_name: nil, chats: [ chat ]) }
     let(:olya) { create(:user, first_name: "Olya", last_name: nil, username: "Olya", chats: [ chat ]) }
