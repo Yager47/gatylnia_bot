@@ -50,7 +50,7 @@ In default mode they're also earned and spent:
 | `@<bot> образь когось` / `образь @нік` (AI roast) | −150, only if the AI delivers (a username nobody here has still costs it); refused unless the balance covers it |
 | `@<bot> анекдот [про …]` (AI anecdote) | −50, only if the AI delivers; may take the balance below zero |
 
-Video notes are transcribed with Whisper and classified from extracted frames,
+Video notes are transcribed with `gpt-4o-mini-transcribe` and classified from extracted frames,
 so production needs `ffmpeg`.
 
 The full command list lives in the bot itself: send `@<bot> рятуй` (or
@@ -134,7 +134,7 @@ else needs to run.
 | `BOT_USERNAME` | yes | The bot's username, used to spot `@mentions` |
 | `TELEGRAM_WEBHOOK_SECRET` | yes | 32–256 chars of `A-Za-z0-9_-`. Telegram sends it with every update, and the controller rejects requests without it (it also returns 401 when the variable isn't set) |
 | `TELEGRAM_WEBHOOK_URL` | for webhook tasks | Public URL of `/telegram/webhook` |
-| `OPENAI_API_KEY` | yes | AI replies, classifiers, Whisper transcription |
+| `OPENAI_API_KEY` | yes | AI replies, classifiers, voice and video note transcription |
 | `DISCOGS_TOKEN` | no | Raises the Discogs rate limit from 25 to 60 requests a minute |
 | `DATABASE_URL` | production | Postgres connection |
 | `RAILS_MAX_THREADS` | no | Puma threads (default 3) |

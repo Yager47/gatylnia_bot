@@ -2,7 +2,7 @@
 require "telegram/bot"
 
 # Turns a voice or video note reply to a shared release into review text.
-# Whisper takes the video note's mp4 as is and only uses its audio.
+# The model takes the video note's mp4 as is and only uses its audio.
 class TranscribeReviewJob < ApplicationJob
   queue_as :default
 
@@ -24,7 +24,7 @@ class TranscribeReviewJob < ApplicationJob
   discard_on ActiveJob::DeserializationError
 
   def perform(share, user, telegram_message_id:, file_id:, source:, caption:, sent_at:)
-    # A retry or redelivery after it was stored: don't pay for Whisper again.
+    # A retry or redelivery after it was stored: don't pay for transcription again.
     return if ReviewMessage.exists?(release_share: share, telegram_message_id: telegram_message_id)
 
     transcript = Dir.mktmpdir("review_audio") do |dir|
