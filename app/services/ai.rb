@@ -29,7 +29,7 @@ class Ai
     private
 
     def complete(messages)
-      response = OpenAiClient.build.chat.completions.create(model: "gpt-5-mini", verbosity: :low, messages: messages)
+      response = OpenAiClient.build.chat.completions.create(model: OpenAiClient::CHAT_MODEL, verbosity: :low, messages: messages)
       response.choices.first.message.content
     end
 

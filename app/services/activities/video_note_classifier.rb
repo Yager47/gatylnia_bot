@@ -9,7 +9,7 @@ module Activities
       end
     end
 
-    MODEL = "gpt-5-mini".freeze
+    MODEL = OpenAiClient::CHAT_MODEL
 
     PROMPT = <<~TEXT.freeze
       You classify a Telegram video note (a short round selfie video) from a Ukrainian friends' group chat.

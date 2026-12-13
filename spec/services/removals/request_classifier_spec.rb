@@ -39,7 +39,7 @@ RSpec.describe Removals::RequestClassifier do
 
       expect(classify("прибери каву")).to eq("coffee")
       expect(completions).to have_received(:create).with(
-        hash_including(model: "gpt-5-mini", messages: include({ role: "user", content: "прибери каву" }))
+        hash_including(model: OpenAiClient::CHAT_MODEL, messages: include({ role: "user", content: "прибери каву" }))
       )
     end
 

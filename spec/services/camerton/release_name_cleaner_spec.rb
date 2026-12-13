@@ -17,7 +17,7 @@ RSpec.describe Camerton::ReleaseNameCleaner do
 
     expect(result).to eq(described_class::Result.new(artist: "Queen", title: "Bohemian Rhapsody"))
     expect(completions).to have_received(:create) do |params|
-      expect(params[:model]).to eq("gpt-5-mini")
+      expect(params[:model]).to eq(OpenAiClient::CHAT_MODEL)
       expect(JSON.parse(params[:messages].last[:content])).to eq(
         "kind" => "song", "title" => "Queen – Bohemian Rhapsody (Official Video Remastered)", "channel" => "Queen Official"
       )

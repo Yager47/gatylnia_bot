@@ -4,7 +4,7 @@ module Camerton
   class FeedbackAnalyzer
     Result = Data.define(:review, :score, :summary)
 
-    MODEL = "gpt-5-mini".freeze
+    MODEL = OpenAiClient::CHAT_MODEL
 
     PROMPT = <<~TEXT.freeze
       You read what one member of a Ukrainian friends' music chat wrote about a song or album someone shared.

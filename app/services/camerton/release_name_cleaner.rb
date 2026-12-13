@@ -5,7 +5,7 @@ module Camerton
   class ReleaseNameCleaner
     Result = Data.define(:artist, :title)
 
-    MODEL = "gpt-5-mini".freeze
+    MODEL = OpenAiClient::CHAT_MODEL
 
     PROMPT = <<~TEXT.freeze
       You get raw YouTube Music metadata for one release: its kind (song or album), title and channel name.
