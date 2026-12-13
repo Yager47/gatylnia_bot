@@ -16,7 +16,7 @@ module Removals
       "review" => /оцін|ревю|рев['’ʼ]ю|рецензі|відгук|review/
     }.freeze
 
-    MODEL = "gpt-5-mini".freeze
+    MODEL = OpenAiClient::CHAT_MODEL
 
     DESCRIPTIONS = {
       "coffee" => %(coffee: a cup of coffee they logged ("видали останню каву", "прибери каву", "скасуй каву, я не пив")),

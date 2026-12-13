@@ -25,7 +25,7 @@ RSpec.describe Camerton::FeedbackAnalyzer do
 
     expect(analyze).to eq(described_class::Result.new(review: true, score: 8, summary: "каже, що з часом зайшло"))
     expect(completions).to have_received(:create) do |params|
-      expect(params[:model]).to eq("gpt-5-mini")
+      expect(params[:model]).to eq(OpenAiClient::CHAT_MODEL)
       expect(JSON.parse(params[:messages].last[:content])).to eq(
         "release" => { "kind" => "song", "artist" => "Queen", "title" => "Bohemian Rhapsody" },
         "replies" => [

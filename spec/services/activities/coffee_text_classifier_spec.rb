@@ -31,7 +31,7 @@ RSpec.describe Activities::CoffeeTextClassifier do
 
       expect(result).to eq(described_class::Result.new(coffee: true, ordinal: 2))
       expect(completions).to have_received(:create).with(
-        hash_including(model: "gpt-5-mini", messages: include({ role: "user", content: "Друга кава" }))
+        hash_including(model: OpenAiClient::CHAT_MODEL, messages: include({ role: "user", content: "Друга кава" }))
       )
     end
 

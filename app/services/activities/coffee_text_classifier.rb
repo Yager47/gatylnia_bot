@@ -8,7 +8,7 @@ module Activities
     # Over-matching is fine (the model decides); "цікаво" is too common to send.
     CANDIDATE = /(?<!ці)кав|кофе|кофі|еспресо|espresso|лате|latte|капучин|cappuccino|американо|americano|coffee/
 
-    MODEL = "gpt-5-mini".freeze
+    MODEL = OpenAiClient::CHAT_MODEL
 
     PROMPT = <<~TEXT.freeze
       You read one message from a Ukrainian friends' group chat (surzhyk, slang, swearing are normal).

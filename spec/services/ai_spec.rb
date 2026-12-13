@@ -16,7 +16,7 @@ RSpec.describe Ai do
       allow(described_class).to receive(:reply_in).and_call_original # the client is stubbed above
 
       expect(described_class.reply_in(create(:chat))).to eq("Ок")
-      expect(completions).to have_received(:create).with(hash_including(model: "gpt-5-mini", verbosity: :low))
+      expect(completions).to have_received(:create).with(hash_including(model: OpenAiClient::CHAT_MODEL, verbosity: :low))
     end
   end
 
