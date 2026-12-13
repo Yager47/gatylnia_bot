@@ -1,7 +1,7 @@
 # Loads Faraday, whose errors are retried below (the file lookup goes through it).
 require "telegram/bot"
 
-# Turns a voice or video note reply to a track into a note. Whisper takes the
+# Turns a voice or video note reply to a track into a note. The model takes the
 # video note's mp4 as is and only uses its audio.
 class TranscribeNoteJob < ApplicationJob
   queue_as :default
@@ -24,7 +24,7 @@ class TranscribeNoteJob < ApplicationJob
   discard_on ActiveJob::DeserializationError
 
   def perform(track, user, telegram_message_id:, file_id:, source:, caption:, sent_at:)
-    # A retry or redelivery after it was stored: don't pay for Whisper again.
+    # A retry or redelivery after it was stored: don't pay for transcription again.
     return if track.notes.exists?(telegram_message_id: telegram_message_id)
 
     transcript = Dir.mktmpdir("note_audio") do |dir|
