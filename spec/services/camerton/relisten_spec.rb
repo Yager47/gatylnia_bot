@@ -4,15 +4,15 @@ RSpec.describe Camerton::Relisten do
   let(:chat) { create(:chat, telegram_id: "-1001234567890", camerton_enabled: true) }
   let(:me) { create(:user) }
 
-  def scored(title, score, kind: :album, user: me, chat: self.chat, year: nil, message_id: nil)
-    release = create(:release, kind, status: :resolved, artist: "Idles", title: title, year: year)
+  def scored(title, score, kind: :album, user: me, chat: self.chat, year: nil, message_id: nil, artist: "Idles", genres: [], styles: [])
+    release = create(:release, kind, status: :resolved, artist: artist, title: title, year: year, genres: genres, styles: styles)
     create(:release_share, chat: chat, release: release, telegram_message_id: message_id) if message_id
     create(:review, chat: chat, release: release, user: user, score: score)
     release
   end
 
-  def text(kind: nil, random: Random.new(1))
-    described_class.new(chat: chat, user: me, kind: kind, random: random).text
+  def text(kind: nil, query: nil, random: Random.new(1))
+    described_class.new(chat: chat, user: me, kind: kind, query: query, random: random).text
   end
 
   def listed_titles(reply)
@@ -72,6 +72,33 @@ RSpec.describe Camerton::Relisten do
     expect(albums).to start_with("🔁 Що переслухати (альбоми): 1 альбом з оцінкою 8–10").and include("An Album")
     expect(albums).not_to include("A Song")
     expect(text(kind: "song")).to start_with("🔁 Що переслухати (пісні): 1 пісня з оцінкою 8–10")
+  end
+
+  it "keeps only releases whose genre, style or artist contains the text, in any case" do
+    scored("Rock album", 9, genres: [ "Rock" ], styles: [ "Post-Punk" ])
+    scored("Jazz song", 9, kind: :song, genres: [ "Jazz" ])
+    coltrane = scored("Giant Steps", 10, artist: "John Coltrane")
+
+    expect(listed_titles(text(query: "post-punk"))).to eq([ "Rock album" ])
+    expect(listed_titles(text(query: "JAZZ"))).to eq([ "Jazz song" ])
+    expect(text(query: "coltrane")).to start_with("🔁 Що переслухати (coltrane): 1 реліз з оцінкою 8–10")
+      .and include(%(<a href="#{coltrane.url}">💿 John Coltrane — Giant Steps</a>))
+    expect(text(kind: "album", query: "rock")).to start_with("🔁 Що переслухати (альбоми, rock): 1 альбом з оцінкою 8–10")
+    expect(text(kind: "song", query: "rock")).to eq("🔁 Нема пісень з жанром чи артистом «rock» з оцінкою 8–10.")
+  end
+
+  it "says so when nothing matches the text, escaped" do
+    scored("Rock album", 9, genres: [ "Rock" ])
+    scored("Polka album", 7, genres: [ "Polka" ])
+
+    expect(text(query: "polka")).to eq("🔁 Нема релізів з жанром чи артистом «polka» з оцінкою 8–10.")
+    expect(text(query: "<b>")).to eq("🔁 Нема релізів з жанром чи артистом «&lt;b&gt;» з оцінкою 8–10.")
+  end
+
+  it "escapes the text in the header" do
+    scored("Rock album", 9, artist: "A&B")
+
+    expect(text(query: "a&b")).to start_with("🔁 Що переслухати (a&amp;b):")
   end
 
   it "says so when there is nothing to list" do

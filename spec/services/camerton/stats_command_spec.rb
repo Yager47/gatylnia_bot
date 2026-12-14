@@ -66,8 +66,9 @@ RSpec.describe Camerton::StatsCommand do
       expect(ask("шо переслухати пісні").text).to eq("🔁 Ще нема пісень з оцінкою 8–10.")
     end
 
-    it "leaves other words after it to others" do
-      expect(ask("що переслухати rock")).to be_nil
+    it "keeps only a genre or artist, after the kind too" do
+      expect(ask("шо переслухати  john   coltrane").text).to eq("🔁 Нема релізів з жанром чи артистом «john coltrane» з оцінкою 8–10.")
+      expect(ask("що переслухати альбоми jazz").text).to eq("🔁 Нема альбомів з жанром чи артистом «jazz» з оцінкою 8–10.")
     end
   end
 

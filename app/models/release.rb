@@ -31,6 +31,16 @@ class Release < ApplicationRecord
   # GIN index is the fix if it ever isn't.
   scope :with_artist, ->(text) { where("releases.artist ILIKE ?", "%#{sanitize_sql_like(text)}%") }
 
+  # The filter of "що послухати" and "що переслухати": only albums or songs
+  # (kind: "album" or "song", nil for both) and only releases whose genre,
+  # style or artist contains the text (query, nil for any).
+  def self.matching(kind: nil, query: nil)
+    releases = all
+    releases = releases.where(kind: kind) if kind
+    releases = releases.merge(with_genre(query).or(with_artist(query))) if query
+    releases
+  end
+
   # The release a Camerton::Link points to, created pending if new. Safe when
   # two jobs see the same new link at once (create_or_find_by!).
   def self.find_or_create_for(link)
