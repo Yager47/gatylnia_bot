@@ -17,8 +17,13 @@ module Camerton
         a bare number as the reply ("8"), "7/10", "8 з 10", "на дев'ятку", "4 з 5" (convert other scales to 10 and round).
         null when they wrote no rating, however clearly they love or hate it: never guess a score from their words.
         null when review is false. If they rated it more than once, the latest rating counts.
-      - summary: their opinion in at most 12 Ukrainian words, third person, no name ("каже, що приспів топ, але інтро затягнуте").
-        Only what they actually said: never add opinions or words of your own.
+      - summary: their opinion in at most 15 Ukrainian words, third person, no name, no quotation marks.
+        Stay as close to their own wording as you can: reuse their words, slang, surzhyk and swearing,
+        keep their tone, and change only what third person needs ("мені зайшло" → "каже, що йому зайшло").
+        Don't swap their words for neutral synonyms, soften or strengthen what they said, or add opinions or words of your own.
+        Leave out only what isn't about the music.
+        Example: replies "о, нарешті скинув", "приспів топ, але інтро якесь затягнуте. ти завтра будеш?" →
+        каже, що приспів топ, але інтро якесь затягнуте.
         Empty when review is false, and when they only gave a rating with no words about the music ("8", "7/10").
     TEXT
 

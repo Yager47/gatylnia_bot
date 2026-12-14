@@ -55,7 +55,11 @@ RSpec.describe Camerton::FeedbackAnalyzer do
   end
 
   it "tells the model not to make up a summary for a bare score" do
-    expect(described_class::PROMPT).to include("never add opinions or words of your own", "only gave a rating")
+    expect(described_class::PROMPT).to include("add opinions or words of your own", "only gave a rating")
+  end
+
+  it "tells the model to keep the summary close to the member's own wording" do
+    expect(described_class::PROMPT).to include("close to their own wording", "Don't swap their words for neutral synonyms")
   end
 
   it "keeps a score the model returns out of range within 1-10" do
