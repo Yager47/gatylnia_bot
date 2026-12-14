@@ -73,10 +73,7 @@ module Camerton
     end
 
     def matching_releases
-      releases = Release.all
-      releases = releases.where(kind: @kind) if @kind
-      releases = releases.merge(Release.with_genre(@query).or(Release.with_artist(@query))) if @query
-      releases
+      Release.matching(kind: @kind, query: @query)
     end
 
     def in_chat?(releases)

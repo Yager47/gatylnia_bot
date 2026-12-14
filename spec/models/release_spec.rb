@@ -34,4 +34,19 @@ RSpec.describe Release do
       expect(described_class.with_genre("r_ck")).to be_empty
     end
   end
+
+  describe ".matching" do
+    it "keeps a kind, a genre, style or artist containing the text, both, or everything" do
+      rock_album = create(:release, :album, artist: "Idles", genres: [ "Rock" ])
+      rock_song = create(:release, :song, artist: "Idles", styles: [ "Punk Rock" ])
+      coltrane = create(:release, :album, artist: "John Coltrane", genres: [ "Jazz" ])
+
+      expect(described_class.matching).to contain_exactly(rock_album, rock_song, coltrane)
+      expect(described_class.matching(kind: "album")).to contain_exactly(rock_album, coltrane)
+      expect(described_class.matching(query: "rock")).to contain_exactly(rock_album, rock_song)
+      expect(described_class.matching(query: "COLTRANE")).to contain_exactly(coltrane)
+      expect(described_class.matching(kind: "song", query: "rock")).to contain_exactly(rock_song)
+      expect(described_class.matching(kind: "song", query: "jazz")).to be_empty
+    end
+  end
 end
