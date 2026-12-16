@@ -2,7 +2,8 @@ module Camerton
   # Finds a release's original year and genres on Discogs, and for a song the
   # studio album it first came out on. Two requests: a search for masters
   # (Discogs groups every pressing and reissue of a record under one master),
-  # then the chosen master for its year, genres and styles.
+  # then the chosen master for its year, genres and styles. Up to two more
+  # searches when the name as it is finds nothing (search_variants).
   class DiscogsLookup
     Result = Data.define(:master_id, :year, :album_title, :genres, :styles)
 
@@ -11,6 +12,17 @@ module Camerton
     TRAILING_LABELS = /(\s*[(\[][^)\]]*[)\]])+\z/
     # A genre that says nothing about the music (sermons, interviews).
     IGNORED_GENRES = [ "Non-Music" ].freeze
+    # Discogs search often finds nothing for a word with punctuation in it
+    # ("Lonnie's Lament", "Ersatz G.B.", "Pledge!"), but finds it with the
+    # apostrophes and dots dropped ("Ersatz GB") and other punctuation turned
+    # into spaces. Only as a fallback: some names are found only as they are
+    # ("L.A. Woman"), and others as a different master ("Help!" vs "Help").
+    # "&" stays: it's part of names like "Sly & Robbie".
+    JOINING_PUNCTUATION = /['’.]/
+    SPLITTING_PUNCTUATION = /[^\p{L}\p{N}\s&]/
+    # Discogs often files a leader's band under the leader: "Joe Henderson
+    # Quintet" finds nothing, "Joe Henderson" finds Inner Urge.
+    ENSEMBLE = /\A(?:The\s+)?(.+?)\s+(?:Trio|Quartet|Quintet|Sextet|Septet|Octet)\z/i
 
     def initialize(release, discogs: Discogs.new)
       @release = release
@@ -19,7 +31,7 @@ module Camerton
 
     # Nil when Discogs has no matching master.
     def call
-      candidate = pick(@discogs.search_masters(**search_params))
+      candidate = search_variants.lazy.filter_map { |params| pick(@discogs.search_masters(**params)) }.first
       return unless candidate
 
       master = @discogs.master(candidate["id"])
@@ -36,8 +48,25 @@ module Camerton
 
     private
 
-    def search_params
-      { artist: @release.artist }.merge(@release.album? ? { release_title: bare_title } : { track: bare_title })
+    # The names to search, each only when the ones before found nothing: as
+    # they are, without punctuation, then a band under its leader.
+    def search_variants
+      artist = @release.artist
+      leader = artist[ENSEMBLE, 1]
+      [
+        search_params(artist, bare_title),
+        search_params(searchable(artist), searchable(bare_title)),
+        (search_params(searchable(leader), searchable(bare_title)) if leader)
+      ].compact.uniq
+    end
+
+    def search_params(artist, title)
+      { artist: artist }.merge(@release.album? ? { release_title: title } : { track: title })
+    end
+
+    # Text with nothing but punctuation stays as it is.
+    def searchable(text)
+      text.gsub(JOINING_PUNCTUATION, "").gsub(SPLITTING_PUNCTUATION, " ").squish.presence || text
     end
 
     def bare_title
