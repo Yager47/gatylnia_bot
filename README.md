@@ -202,7 +202,7 @@ source has a usage example.
 |---|---|
 | `camerton:import_history` | Import Camerton shares and text reviews from a Telegram HTML export |
 | `camerton:import_ratings` | Import one member's scores from a ratings spreadsheet (as JSON) |
-| `camerton:discogs_backfill` | Look up Discogs genres, styles and years for releases never checked (imported ones) |
+| `camerton:discogs_backfill` | Look up Discogs genres, styles and years for releases never checked (imported ones); `RECHECK_UNMATCHED=1` also asks again about those checked with no match |
 | `camerton:merge_duplicate_releases` | Merge releases that are the same song or album |
 | `camerton:strip_edition_notes` | Drop edition notes such as "(2022 Remaster)" or "(Single Version)" from release titles |
 | `gato:import_history` | Rebuild a chat's gato entries for a time range from an HTML export |

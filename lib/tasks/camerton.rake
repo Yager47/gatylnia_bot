@@ -51,18 +51,21 @@ namespace :camerton do
   end
 
   # Adds Discogs genres, styles, year and album to releases never checked
-  # (imported ones). Paced to the rate limit: about 5 seconds a release, 2
-  # with DISCOGS_TOKEN. Safe to stop and run again. Dry run unless DRY_RUN=0.
+  # (imported ones), and with RECHECK_UNMATCHED=1 also to those checked with
+  # no match. Paced to the rate limit: about 10 seconds a release, 4 with
+  # DISCOGS_TOKEN. Safe to stop and run again. Dry run unless DRY_RUN=0.
   #
   #   bin/rails camerton:discogs_backfill DRY_RUN=0
+  #   bin/rails camerton:discogs_backfill RECHECK_UNMATCHED=1 DRY_RUN=0
   desc "Look up Discogs genres and styles for releases never checked"
   task discogs_backfill: :environment do
     # A detached dyno's stdout is a pipe, which Ruby buffers: without this the
     # per-release lines reach `heroku logs` only in chunks or at the end.
     $stdout.sync = true
     dry_run = ENV.fetch("DRY_RUN", "1") != "0"
-    backfill = Camerton::DiscogsBackfill.new
-    count = Camerton::DiscogsBackfill.releases.count
+    recheck_unmatched = ENV["RECHECK_UNMATCHED"] == "1"
+    backfill = Camerton::DiscogsBackfill.new(recheck_unmatched: recheck_unmatched)
+    count = Camerton::DiscogsBackfill.releases(recheck_unmatched: recheck_unmatched).count
 
     if dry_run
       puts "DRY RUN, nothing asked: #{count} releases to look up, about #{(count * backfill.pause / 60).ceil} minutes"

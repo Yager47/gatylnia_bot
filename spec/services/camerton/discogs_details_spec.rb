@@ -54,6 +54,21 @@ RSpec.describe Camerton::DiscogsDetails do
     expect(discogs).not_to have_received(:search_masters)
   end
 
+  it "asks again about a release checked with no match only when told to recheck" do
+    discogs_finds_master
+    unmatched = create(:release, :resolved, discogs_checked_at: 1.day.ago)
+    matched = create(:release, :resolved, discogs_checked_at: 1.day.ago, discogs_master_id: 3, genres: [ "Jazz" ])
+
+    described_class.new(unmatched, discogs: discogs).call
+    expect(unmatched.reload.discogs_master_id).to be_nil
+
+    [ unmatched, matched ].each { |release| described_class.new(release, discogs: discogs, recheck_unmatched: true).call }
+
+    expect(unmatched.reload).to have_attributes(discogs_master_id: 7, genres: [ "Rock" ], discogs_checked_at: Time.current)
+    expect(matched.reload).to have_attributes(discogs_master_id: 3, genres: [ "Jazz" ])
+    expect(discogs).to have_received(:search_masters).once
+  end
+
   it "logs a Discogs failure and leaves the release to be asked again" do
     allow(discogs).to receive(:search_masters).and_raise(Camerton::Discogs::TransientError, "Discogs answered 429")
     allow(Rails.logger).to receive(:warn)
