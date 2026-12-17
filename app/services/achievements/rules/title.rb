@@ -28,6 +28,12 @@ module Achievements
         values.select { |_user_id, value| value == best }.keys
       end
 
+      # { user_id => value } of everyone in the running, not just the best:
+      # the year recap (Camerton::YearRecapBuilder) shows the winner's value.
+      def standings(chat, period)
+        values(chat, period)
+      end
+
       private
 
       # { user_id => value } of the members in the running; one query.
