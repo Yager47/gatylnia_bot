@@ -98,7 +98,9 @@ module Camerton
         streak_line(member["longest_streak"]),
         achievements_line(member["achievements"]),
         change_line(member["change_of_mind"]),
-        best_share_line(member["best_share"])
+        best_share_line(member["best_share"]),
+        ("🔥 #{escape(member['roast'])}" if member["roast"]),
+        ("🔮 Гороскоп на #{@year + 1}: #{escape(member['horoscope'])}" if member["horoscope"])
       ].compact.join("\n")
     end
 
