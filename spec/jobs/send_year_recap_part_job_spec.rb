@@ -41,4 +41,50 @@ RSpec.describe SendYearRecapPartJob do
     expect { described_class.perform_now(delivery, 0) }.not_to change { delivery.reload.sent_count }
     expect(chat.messages.count).to eq(0)
   end
+
+  describe "an image card" do
+    let(:card) do
+      { "name" => "@olya", "telegram_id" => "555", "year" => 2026, "title" => nil, "scores" => 3, "average" => 7.0, "streak_days" => nil,
+        "achievements" => nil, "score_counts" => [ 0, 0, 0, 0, 0, 0, 3, 0, 0, 0 ], "artist" => nil, "styles" => [] }
+    end
+    let(:delivery) { YearRecapDelivery.create!(chat: chat, year: 2026, parts: [ { "card" => card }, { "text" => "далі" } ]) }
+
+    before { allow(Camerton::MemberAvatar).to receive(:download).and_return(nil) }
+
+    it "draws it with the member's avatar" do
+      allow(Camerton::MemberAvatar).to receive(:download) { |_id, dir:| File.join(dir, "telegram.jpg") }
+      allow(Camerton::YearRecapCard).to receive(:new).and_call_original
+      allow_any_instance_of(Camerton::YearRecapCard).to receive(:write) { |_card, path| File.binwrite(path, "PNG") }
+
+      described_class.perform_now(delivery, 0)
+
+      expect(Camerton::MemberAvatar).to have_received(:download).with("555", dir: kind_of(String))
+      expect(Camerton::YearRecapCard).to have_received(:new).with(card, avatar: end_with("/telegram.jpg"))
+    end
+
+    it "draws it and sends it as a photo, keeping a line about it in the history" do
+      drawn = nil
+      allow_any_instance_of(Camerton::YearRecapCard).to receive(:write) { |_card, path| drawn = path; File.binwrite(path, "PNG") }
+
+      described_class.perform_now(delivery, 0)
+
+      photo = fake_telegram.sent_photos.sole
+      expect(photo[:chat_id]).to eq("-1001234567890")
+      expect(photo[:photo].original_filename).to eq("card.png")
+      expect(photo[:photo].content_type).to eq("image/png")
+      expect(File.exist?(drawn)).to be(false)
+      expect(chat.messages.assistant.sole).to have_attributes(content: "🖼 Картка року: @olya", telegram_message_id: 1001)
+      expect(delivery.reload.sent_count).to eq(1)
+    end
+
+    it "skips a card ImageMagick can't draw and goes on" do
+      allow_any_instance_of(Camerton::YearRecapCard).to receive(:write).and_raise(MiniMagick::Error, "no font")
+
+      described_class.perform_now(delivery, 0)
+
+      expect(fake_telegram.sent_photos).to be_empty
+      expect(delivery.reload.sent_count).to eq(1)
+      expect(described_class).to have_been_enqueued.with(delivery, 1)
+    end
+  end
 end

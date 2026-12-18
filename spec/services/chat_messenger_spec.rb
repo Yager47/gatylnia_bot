@@ -12,6 +12,21 @@ RSpec.describe ChatMessenger do
     expect(message.reload.telegram_message_id).to eq(1001)
   end
 
+  it "sends a photo from a file and stores Telegram's message id on its message" do
+    message = chat.messages.create!(role: :assistant, content: "🖼 Картка")
+    path = Rails.root.join("tmp/messenger-photo-spec.png").to_s
+    File.binwrite(path, "PNG")
+
+    described_class.new(chat: chat).deliver_photo(message, path)
+
+    photo = fake_telegram.sent_photos.sole
+    expect(photo[:chat_id]).to eq(chat.telegram_id)
+    expect(photo[:photo].content_type).to eq("image/png")
+    expect(message.reload.telegram_message_id).to eq(1001)
+  ensure
+    FileUtils.rm_f(path)
+  end
+
   it "replies in a thread when given a message to answer" do
     message = chat.messages.create!(role: :assistant, content: "Ало")
 

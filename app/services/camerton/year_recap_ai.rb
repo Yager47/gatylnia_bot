@@ -1,6 +1,6 @@
 module Camerton
-  # The year recap's AI lines on each member's card: a joke horoscope for
-  # the next year and a roast, written from the member's numbers
+  # The year recap's AI lines on each member's card: a title for their year
+  # (on the image card), a joke horoscope for the next year and a roast, written from the member's numbers
   # (YearRecapBuilder) and what they said about the music this year. One
   # model call per member; a member the model fails for gets neither line,
   # and the recap goes out without them.
@@ -16,14 +16,15 @@ module Camerton
       Напиши українською, на "ти", у своєму звичному стилі, спираючись на конкретні релізи, артистів, стилі й цифри:
       - horoscope: жартівливий музичний гороскоп на наступний рік, 2–3 речення, до 50 слів.
       - roast: жорстка, але дружня й смішна образа за його музичний рік, 1–2 речення, до 40 слів.
+      - title: прізвисько за його музичний рік, 2–4 слова, без лапок і емодзі (наприклад: Джазовий інквізитор).
       Не починай зі звертання чи імені: імʼя вже стоїть на картці. Не вигадуй релізів, яких нема в даних.
     TEXT
 
     SCHEMA = {
       type: "object",
       additionalProperties: false,
-      required: %w[horoscope roast],
-      properties: { horoscope: { type: "string" }, roast: { type: "string" } }
+      required: %w[title horoscope roast],
+      properties: { title: { type: "string" }, horoscope: { type: "string" }, roast: { type: "string" } }
     }.freeze
 
     def initialize(chat:, client: OpenAiClient.build)
@@ -31,13 +32,12 @@ module Camerton
       @client = client
     end
 
-    # Adds "horoscope" and "roast" to each member of YearRecapBuilder's data
+    # Adds "title", "horoscope" and "roast" to each member of YearRecapBuilder's data
     # (nil when the model failed) and returns the data.
     def add(data)
       data.fetch("members").each do |member|
         lines = write(member, data.fetch("year"))
-        member["horoscope"] = lines&.fetch("horoscope")
-        member["roast"] = lines&.fetch("roast")
+        %w[title horoscope roast].each { |key| member[key] = lines&.fetch(key) }
       end
       data
     end

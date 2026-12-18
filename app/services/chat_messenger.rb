@@ -32,6 +32,18 @@ class ChatMessenger
     message.update!(telegram_message_id: ids.first) if ids.first
   end
 
+  # Sends the image at path as a photo; the message (its content is what
+  # the chat history keeps of it) gets its id.
+  def deliver_photo(message, path, content_type: "image/png")
+    params = { chat_id: @chat.telegram_id, photo: Faraday::Multipart::FilePart.new(path, content_type) }
+    message.update!(telegram_message_id: extract_message_id(@bot.api.send_photo(**params)))
+  rescue Telegram::Bot::Exceptions::ResponseError => e
+    raise unless (migrated = migrate(e))
+
+    @chat = migrated
+    retry
+  end
+
   # Replaces the text of a message already sent (one that fit in a single
   # Telegram message) with its current content.
   def edit(message, parse_mode: nil, link_preview: true)

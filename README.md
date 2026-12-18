@@ -105,8 +105,9 @@ not in controllers or model callbacks.
 
 ## Running it locally
 
-Requirements: Ruby 3.3.14, PostgreSQL, and `ffmpeg` if you want video notes
-to work.
+Requirements: Ruby 3.3.14, PostgreSQL, `ffmpeg` if you want video notes
+to work, and ImageMagick (6 or 7; Heroku's stack has 6) for Camerton's image
+cards.
 
 ```bash
 bundle install

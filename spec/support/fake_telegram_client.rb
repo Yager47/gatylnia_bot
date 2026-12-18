@@ -5,10 +5,12 @@ class FakeTelegramClient
   SentMessage = Struct.new(:message_id, keyword_init: true)
 
   # calls: every API call in order, as [method_name, params].
-  attr_reader :sent_messages, :edited_messages, :calls
+  attr_reader :sent_messages, :sent_photos, :edited_messages, :calls
 
   def initialize
     @sent_messages = []
+    @sent_photos = []
+    @profile_photos = {}
     @edited_messages = []
     @calls = []
     @next_message_id = 1000
@@ -21,6 +23,28 @@ class FakeTelegramClient
   def send_message(**params)
     @calls << [ :send_message, params ]
     @sent_messages << params
+    @next_message_id += 1
+    SentMessage.new(message_id: @next_message_id)
+  end
+
+  # Shaped like Telegram::Bot::Types::UserProfilePhotos: photos is a list of
+  # photos, each a list of sizes.
+  PhotoSize = Struct.new(:file_id, :width, :height, keyword_init: true)
+  ProfilePhotos = Struct.new(:total_count, :photos, keyword_init: true)
+
+  # user telegram id => [[PhotoSize, ...]]; set by specs, empty by default.
+  attr_reader :profile_photos
+
+  def get_user_profile_photos(**params)
+    @calls << [ :get_user_profile_photos, params ]
+    photos = @profile_photos.fetch(params[:user_id], [])
+    ProfilePhotos.new(total_count: photos.size, photos: photos)
+  end
+
+  # photo: the upload (a Faraday::Multipart::FilePart).
+  def send_photo(**params)
+    @calls << [ :send_photo, params ]
+    @sent_photos << params
     @next_message_id += 1
     SentMessage.new(message_id: @next_message_id)
   end

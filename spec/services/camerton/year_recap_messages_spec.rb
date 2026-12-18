@@ -1,7 +1,9 @@
 require "rails_helper"
 
 RSpec.describe Camerton::YearRecapMessages do
-  subject(:texts) { described_class.new(chat: chat, data: data).parts.pluck("text") }
+  subject(:texts) { parts.filter_map { |part| part["text"] } }
+
+  let(:parts) { described_class.new(chat: chat, data: data).parts }
 
   let(:chat) { create(:chat, telegram_id: "-1001234567890", camerton_enabled: true) }
   let(:olya) { create(:user, username: "olya", chats: [ chat ]) }
@@ -62,7 +64,7 @@ RSpec.describe Camerton::YearRecapMessages do
         ],
         "members" => [
           {
-            "user_id" => olya.id, "scores" => 22, "average" => 7.42,
+            "user_id" => olya.id, "scores" => 22, "average" => 7.42, "score_counts" => [ 2, 0, 0, 0, 0, 0, 5, 9, 4, 2 ],
             "favourite" => { "release_id" => song.id, "score" => 10, "summary" => "каже, що <шедевр>" },
             "hated" => { "release_id" => imported.id, "score" => 1, "summary" => nil },
             "top_artist" => { "name" => "AC/DC & Co", "scores" => 2, "average" => 8.0 },
@@ -71,10 +73,10 @@ RSpec.describe Camerton::YearRecapMessages do
             "achievements" => { "count" => 92, "rarest_code" => "song_eater" },
             "change_of_mind" => { "release_id" => album.id, "from" => 5, "to" => 1 },
             "best_share" => { "release_id" => song.id, "average" => 10.0, "scores" => 2 },
-            "roast" => "Ти слухаєш <попсу>.", "horoscope" => "Зірки радять Burial."
+            "title" => "Рок-відлюдниця", "roast" => "Ти слухаєш <попсу>.", "horoscope" => "Зірки радять Burial."
           },
           {
-            "user_id" => petro.id, "scores" => 1, "average" => 6.0,
+            "user_id" => petro.id, "scores" => 1, "average" => 6.0, "score_counts" => [ 0, 0, 0, 0, 0, 1, 0, 0, 0, 0 ],
             "favourite" => { "release_id" => album.id, "score" => 6, "summary" => "" }, "hated" => nil,
             "top_artist" => nil, "top_styles" => [], "longest_streak" => nil, "achievements" => nil,
             "change_of_mind" => nil, "best_share" => nil
@@ -100,6 +102,23 @@ RSpec.describe Camerton::YearRecapMessages do
         "🏆 Топ альбомів року:",
         "🎆 З Новим 2027-м! Слухаємо далі, камертони."
       ])
+    end
+
+    it "puts each member's image card just before their text card, names resolved" do
+      expect(parts.map { |part| part.keys.sole }).to eq(%w[text text text text text text text text text card text card text text text text])
+      expect(parts[9]["card"]).to eq(
+        "name" => "@olya", "telegram_id" => olya.telegram_id, "year" => 2026, "title" => "Рок-відлюдниця", "scores" => 22, "average" => 7.42,
+        "streak_days" => 12, "achievements" => 92, "score_counts" => [ 2, 0, 0, 0, 0, 0, 5, 9, 4, 2 ],
+        "artist" => "AC/DC & Co", "styles" => %w[Rock Jazz]
+      )
+      expect(parts[11]["card"]).to include("name" => "@petro", "title" => nil, "streak_days" => nil, "achievements" => nil, "artist" => nil, "styles" => [])
+    end
+
+    it "names a member without a username on the image card by pseudonym" do
+      olya.update!(username: nil)
+      ChatUser.find_by!(chat: chat, user: olya).update!(pseudonym: "Королева", pseudonym_key: "королева")
+
+      expect(parts[9]["card"]["name"]).to eq("Королева")
     end
 
     it "gives the year in numbers" do

@@ -1,8 +1,9 @@
 # Loads Faraday, whose errors are retried below (ChatMessenger sends through it).
 require "telegram/bot"
 
-# Sends one message of a year recap run (YearRecapDelivery), then queues the
-# next one GAP later, so the recap unfolds over a few minutes.
+# Sends one message of a year recap run (YearRecapDelivery), text or an
+# image card, then queues the next one GAP later, so the recap unfolds over
+# a few minutes.
 class SendYearRecapPartJob < ApplicationJob
   GAP = 25.seconds
 
@@ -19,11 +20,33 @@ class SendYearRecapPartJob < ApplicationJob
     sent = delivery.with_lock do
       next false unless delivery.sent_count == index && !delivery.finished?
 
-      reply = delivery.chat.messages.create!(role: :assistant, content: delivery.parts[index].fetch("text"))
-      ChatMessenger.new(chat: delivery.chat).deliver(reply, parse_mode: "HTML", link_preview: false)
+      send_part(delivery.chat, delivery.parts[index])
       delivery.update!(sent_count: index + 1)
     end
 
     self.class.set(wait: GAP).perform_later(delivery, index + 1) if sent && !delivery.finished?
+  end
+
+  private
+
+  def send_part(chat, part)
+    return send_card(chat, part["card"]) if part["card"]
+
+    reply = chat.messages.create!(role: :assistant, content: part.fetch("text"))
+    ChatMessenger.new(chat: chat).deliver(reply, parse_mode: "HTML", link_preview: false)
+  end
+
+  # A card ImageMagick can't draw is left out: the text card after it says
+  # the same, and the recap goes on.
+  def send_card(chat, card)
+    Dir.mktmpdir("year-recap-card") do |dir|
+      avatar = Camerton::MemberAvatar.download(card["telegram_id"], dir: dir)
+      path = File.join(dir, "card.png")
+      Camerton::YearRecapCard.new(card, avatar: avatar).write(path)
+      reply = chat.messages.create!(role: :assistant, content: "🖼 Картка року: #{card['name']}")
+      ChatMessenger.new(chat: chat).deliver_photo(reply, path)
+    end
+  rescue MiniMagick::Error => e
+    Rails.logger.warn("[SendYearRecapPartJob] Card for #{card['name']} not drawn: #{e.class}: #{e.message.to_s.scrub}")
   end
 end
