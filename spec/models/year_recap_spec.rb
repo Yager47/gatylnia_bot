@@ -1,29 +1,28 @@
 require "rails_helper"
 
 RSpec.describe YearRecap do
-  describe ".capture!" do
+  describe ".record!" do
     let(:chat) { create(:chat, camerton_enabled: true) }
-    let(:now) { Time.zone.local(2026, 12, 31, 11) }
 
-    it "builds and stores the chat's recap of the year" do
-      recap = described_class.capture!(chat, 2026, now: now)
+    it "stores the chat's recap of the year" do
+      described_class.record!(chat, 2026, { "year" => 2026, "totals" => { "scores" => 1 } })
 
-      expect(recap).to be_persisted
-      expect(recap.data).to include("year" => 2026, "built_at" => now.iso8601)
+      expect(described_class.sole).to have_attributes(chat: chat, year: 2026, data: { "year" => 2026, "totals" => { "scores" => 1 } })
     end
 
-    it "keeps the stored recap rather than building it again" do
-      first = described_class.capture!(chat, 2026, now: now)
+    it "replaces the year's earlier recap" do
+      described_class.record!(chat, 2026, { "year" => 2026, "totals" => { "scores" => 1 } })
+      described_class.record!(chat, 2026, { "year" => 2026, "totals" => { "scores" => 5 } })
 
-      expect(Camerton::YearRecapBuilder).not_to receive(:new)
-      expect(described_class.capture!(chat, 2026, now: now + 1.day)).to eq(first)
+      expect(described_class.sole.data.dig("totals", "scores")).to eq(5)
     end
 
-    it "keeps one recap per chat and year" do
-      described_class.capture!(chat, 2026, now: now)
+    it "keeps other years and chats apart" do
+      described_class.record!(chat, 2026, { "year" => 2026 })
+      described_class.record!(chat, 2025, { "year" => 2025 })
+      described_class.record!(create(:chat), 2026, { "year" => 2026 })
 
-      expect { described_class.create!(chat: chat, year: 2026, data: { "year" => 2026 }) }
-        .to raise_error(ActiveRecord::RecordNotUnique)
+      expect(described_class.count).to eq(3)
     end
   end
 end

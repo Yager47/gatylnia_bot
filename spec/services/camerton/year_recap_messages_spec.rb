@@ -1,0 +1,152 @@
+require "rails_helper"
+
+RSpec.describe Camerton::YearRecapMessages do
+  subject(:texts) { described_class.new(chat: chat, data: data).parts.pluck("text") }
+
+  let(:chat) { create(:chat, telegram_id: "-1001234567890", camerton_enabled: true) }
+  let(:olya) { create(:user, username: "olya", chats: [ chat ]) }
+  let(:petro) { create(:user, username: "petro", chats: [ chat ]) }
+  let(:song) { create(:release, :resolved, artist: "Queen", title: "Bohemian Rhapsody") }
+  let(:album) { create(:release, :resolved, :album, artist: "Burial", title: "Untrue") }
+  let(:imported) { create(:release, :resolved, artist: "Low", title: "Words") }
+
+  let(:empty) do
+    {
+      "year" => 2026,
+      "totals" => { "shares" => 0, "releases" => 0, "albums" => 0, "songs" => 0, "scores" => 0, "people" => 0, "average" => nil, "busiest_month" => nil },
+      "top_songs" => [], "bottom_songs" => [], "top_albums" => [], "bottom_albums" => [],
+      "awards" => [], "members" => []
+    }
+  end
+  let(:data) { empty }
+
+  before do
+    create(:release_share, chat: chat, release: song, user: olya, telegram_message_id: 41, shared_at: 2.days.ago)
+    create(:release_share, chat: chat, release: song, user: petro, telegram_message_id: 77, shared_at: 1.day.ago)
+    create(:release_share, chat: chat, release: album, user: petro, telegram_message_id: 42)
+  end
+
+  def count_queries(&block)
+    count = 0
+    counter = ->(*, payload) { count += 1 unless payload[:name].in?(%w[SCHEMA TRANSACTION]) }
+    ActiveSupport::Notifications.subscribed(counter, "sql.active_record", &block)
+    count
+  end
+
+  def song_link = %(<a href="https://t.me/c/1234567890/77">🎵 Queen — Bohemian Rhapsody</a>)
+  def album_link = %(<a href="https://t.me/c/1234567890/42">💿 Burial — Untrue</a>)
+
+  it "opens and closes the year, with the numbers between, even when nothing happened" do
+    expect(texts).to eq([
+      "🎧 Камертон-2026: підсумки року. Сідайте зручніше — роздаємо «Греммі».",
+      "📊 2026 у цифрах\n\nСкинули: 0 посилань — 0 релізів (0 альбомів, 0 пісень)\nОцінок цього року не було.",
+      "🎆 З Новим 2027-м! Слухаємо далі, камертони."
+    ])
+  end
+
+  context "with a full year" do
+    let(:data) do
+      empty.merge(
+        "totals" => { "shares" => 21, "releases" => 2, "albums" => 1, "songs" => 1, "scores" => 3, "people" => 2, "average" => 7.33,
+                      "busiest_month" => { "month" => 10, "shares" => 1 } },
+        "top_songs" => [ { "release_id" => song.id, "average" => 9.5, "scores" => 2 } ],
+        "bottom_songs" => [ { "release_id" => song.id, "average" => 2.0, "scores" => 2 } ],
+        "top_albums" => [ { "release_id" => album.id, "average" => 8.0, "scores" => 2 } ],
+        "bottom_albums" => [ { "release_id" => album.id, "average" => 3.0, "scores" => 2 } ],
+        "awards" => [
+          { "code" => "sharer", "user_ids" => [ petro.id ], "value" => 7.41 },
+          { "code" => "critic", "user_ids" => [ olya.id, petro.id ], "value" => 22 },
+          { "code" => "grumbler", "user_ids" => [ olya.id ], "value" => 1 },
+          { "code" => "turncoat", "user_ids" => [ olya.id ], "value" => 3 },
+          { "code" => "archaeologist", "user_ids" => [ olya.id ], "value" => 5 }
+        ],
+        "members" => [
+          {
+            "user_id" => olya.id, "scores" => 22, "average" => 7.42,
+            "favourite" => { "release_id" => song.id, "score" => 10, "summary" => "каже, що <шедевр>" },
+            "hated" => { "release_id" => imported.id, "score" => 1, "summary" => nil },
+            "top_artist" => { "name" => "AC/DC & Co", "scores" => 2, "average" => 8.0 },
+            "top_styles" => [ { "name" => "Rock", "scores" => 3 }, { "name" => "Jazz", "scores" => 2 } ],
+            "longest_streak" => { "days" => 12, "from" => "2026-10-26", "to" => "2026-11-06" },
+            "achievements" => { "count" => 92, "rarest_code" => "song_eater" },
+            "change_of_mind" => { "release_id" => album.id, "from" => 5, "to" => 1 },
+            "best_share" => { "release_id" => song.id, "average" => 10.0, "scores" => 2 }
+          },
+          {
+            "user_id" => petro.id, "scores" => 1, "average" => 6.0,
+            "favourite" => { "release_id" => album.id, "score" => 6, "summary" => "" }, "hated" => nil,
+            "top_artist" => nil, "top_styles" => [], "longest_streak" => nil, "achievements" => nil,
+            "change_of_mind" => nil, "best_share" => nil
+          }
+        ]
+      )
+    end
+
+    it "goes from the bottom through the awards and cards to the top" do
+      expect(texts.map(&:lines).map(&:first).map(&:chomp)).to eq([
+        "🎧 Камертон-2026: підсумки року. Сідайте зручніше — роздаємо «Греммі».",
+        "📊 2026 у цифрах",
+        "🗑 Дно пісень року:",
+        "🗑 Дно альбомів року:",
+        "🎛 <b>Камертон року</b>: @petro — скинуті релізи отримали в середньому 7.4",
+        "🧐 <b>Критик року</b>: @olya, @petro — 22 оцінки",
+        "😤 <b>Буркотун року</b>: @olya — 1 оцінка 1–3",
+        "🔄 <b>Перевзувач року</b>: @olya — 3 зміни оцінки",
+        "🏺 <b>Археолог року</b>: @olya — 5 оцінок давніх релізів",
+        "🎧 @olya — твій 2026",
+        "🎧 @petro — твій 2026",
+        "🏆 Топ пісень року:",
+        "🏆 Топ альбомів року:",
+        "🎆 З Новим 2027-м! Слухаємо далі, камертони."
+      ])
+    end
+
+    it "gives the year in numbers" do
+      expect(texts[1]).to eq(<<~TEXT.strip)
+        📊 2026 у цифрах
+
+        Скинули: 21 посилання — 2 релізи (1 альбом, 1 пісня)
+        Оцінок: 3 від 2 людей, середня 7.3
+        Найактивніший місяць: жовтень (1 посилання)
+      TEXT
+    end
+
+    it "lists releases linked to their latest share, with average and count" do
+      expect(texts[2]).to eq("🗑 Дно пісень року:\n\n1. #{song_link} · 2 (2 оцінки)")
+      expect(texts[12]).to eq("🏆 Топ альбомів року:\n\n1. #{album_link} · 8 (2 оцінки)")
+    end
+
+    it "fills a member's card, escaping what members and Discogs wrote" do
+      expect(texts[9]).to eq(<<~HTML.strip)
+        🎧 @olya — твій 2026
+        Оцінок: 22, середня 7.4
+        💚 Найбільше зайшло: #{song_link} — 10
+        <i>«каже, що &lt;шедевр&gt;»</i>
+        💔 Найменше зайшло: <a href="#{imported.url}">🎵 Low — Words</a> — 1
+        🎤 Артист року: AC/DC &amp; Co (2 оцінки, середня 8)
+        🎼 Стилі: Rock, Jazz
+        🔥 Найдовша серія: 12 днів (26.10–06.11)
+        🏆 Ачівок: 92, найрідкісніша — «Пісенний Пожирач»
+        🔄 Найбільше передумування: #{album_link} 5 → 1
+        🎛 Найкращий твій реліз: #{song_link} — 10 від інших
+      HTML
+    end
+
+    it "leaves out the lines a member has nothing for" do
+      expect(texts[10]).to eq("🎧 @petro — твій 2026\nОцінок: 1, середня 6\n💚 Найбільше зайшло: #{album_link} — 6")
+    end
+
+    it "mentions a member without a username by a link, by pseudonym if they have one" do
+      olya.update!(username: nil)
+      ChatUser.find_by!(chat: chat, user: olya).update!(pseudonym: "Королева", pseudonym_key: "королева")
+
+      expect(texts[9].lines.first).to eq(%(🎧 <a href="tg://user?id=#{olya.telegram_id}">Королева</a> — твій 2026\n))
+    end
+
+    it "runs a fixed number of queries" do
+      parts = described_class.new(chat: chat, data: data)
+
+      expect(count_queries { parts.parts }).to eq(5)
+    end
+  end
+end

@@ -38,7 +38,7 @@ module Response
     def call
       return unless @command
 
-      process_help || process_mode || process_camerton || process_notes_toggle || process_notes || process_camerton_stats || mode_reply
+      process_help || process_mode || process_camerton || process_notes_toggle || process_notes || process_year_recap || process_camerton_stats || mode_reply
     end
 
     private
@@ -137,6 +137,11 @@ module Response
 
       @chat.update!(notes_enabled: enabled)
       switched
+    end
+
+    # Every mode; not in the help (a surprise, run by one member).
+    def process_year_recap
+      Camerton::YearRecapCommand.new(command: @command, chat: @chat, user: @user).call
     end
 
     # Every mode, when Camerton is on in the chat.

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_18_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -379,6 +379,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_150000) do
     t.index ["telegram_id"], name: "index_users_on_telegram_id", unique: true
   end
 
+  create_table "year_recap_deliveries", force: :cascade do |t|
+    t.bigint "chat_id", null: false
+    t.integer "year", null: false
+    t.jsonb "parts", null: false
+    t.integer "sent_count", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["chat_id"], name: "index_year_recap_deliveries_on_chat_id"
+  end
+
   create_table "year_recaps", force: :cascade do |t|
     t.bigint "chat_id", null: false
     t.integer "year", null: false
@@ -426,5 +436,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_150000) do
   add_foreign_key "solid_queue_scheduled_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "track_notes", "audio_tracks"
   add_foreign_key "track_notes", "users"
+  add_foreign_key "year_recap_deliveries", "chats"
   add_foreign_key "year_recaps", "chats"
 end
