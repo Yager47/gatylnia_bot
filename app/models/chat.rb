@@ -11,6 +11,7 @@ class Chat < ApplicationRecord
   has_many :audio_tracks, dependent: :destroy
   has_many :achievements, dependent: :destroy
   has_many :year_recaps, dependent: :destroy
+  has_many :year_recap_deliveries, dependent: :destroy
 
   enum :mode, {
     default: 0,
