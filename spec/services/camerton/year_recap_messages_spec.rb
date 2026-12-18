@@ -70,7 +70,8 @@ RSpec.describe Camerton::YearRecapMessages do
             "longest_streak" => { "days" => 12, "from" => "2026-10-26", "to" => "2026-11-06" },
             "achievements" => { "count" => 92, "rarest_code" => "song_eater" },
             "change_of_mind" => { "release_id" => album.id, "from" => 5, "to" => 1 },
-            "best_share" => { "release_id" => song.id, "average" => 10.0, "scores" => 2 }
+            "best_share" => { "release_id" => song.id, "average" => 10.0, "scores" => 2 },
+            "roast" => "Ти слухаєш <попсу>.", "horoscope" => "Зірки радять Burial."
           },
           {
             "user_id" => petro.id, "scores" => 1, "average" => 6.0,
@@ -129,6 +130,8 @@ RSpec.describe Camerton::YearRecapMessages do
         🏆 Ачівок: 92, найрідкісніша — «Пісенний Пожирач»
         🔄 Найбільше передумування: #{album_link} 5 → 1
         🎛 Найкращий твій реліз: #{song_link} — 10 від інших
+        🔥 Ти слухаєш &lt;попсу&gt;.
+        🔮 Гороскоп на 2027: Зірки радять Burial.
       HTML
     end
 

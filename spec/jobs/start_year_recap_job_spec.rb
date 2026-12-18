@@ -5,6 +5,10 @@ RSpec.describe StartYearRecapJob do
   let(:test_chat) { create(:chat) }
 
   before do
+    allow_any_instance_of(Camerton::YearRecapAi).to receive(:add) do |_ai, data|
+      data["members"].each { |member| member.merge!("roast" => "Підкол.", "horoscope" => "Прогноз.") }
+      data
+    end
     user = create(:user, chats: [ chat ])
     release = create(:release, :resolved)
     share = create(:release_share, chat: chat, release: release, user: user, shared_at: 1.day.ago, announced_at: 1.day.ago)
@@ -20,6 +24,8 @@ RSpec.describe StartYearRecapJob do
     expect(delivery.parts.first["text"]).to start_with("🎧 Камертон-#{Time.current.year}")
     expect(YearRecap.sole).to have_attributes(chat: chat, year: Time.current.year)
     expect(YearRecap.sole.data.dig("totals", "scores")).to eq(1)
+    expect(YearRecap.sole.data["members"].sole).to include("roast" => "Підкол.")
+    expect(delivery.parts.pluck("text")).to include(a_string_including("🔥 Підкол."))
     expect(SendYearRecapPartJob).to have_been_enqueued.with(delivery, 0)
   end
 
@@ -30,8 +36,9 @@ RSpec.describe StartYearRecapJob do
     expect(YearRecap.count).to eq(0)
   end
 
-  it "does nothing while a run is still sending in the chat" do
+  it "does nothing while a run is still sending in the chat, the AI included" do
     described_class.perform_now(chat, chat, Time.current.year)
+    expect_any_instance_of(Camerton::YearRecapAi).not_to receive(:add)
     described_class.perform_now(chat, chat, Time.current.year)
 
     expect(YearRecapDelivery.count).to eq(1)
