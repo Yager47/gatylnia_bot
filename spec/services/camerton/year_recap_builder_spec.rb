@@ -215,6 +215,12 @@ RSpec.describe Camerton::YearRecapBuilder do
       expect(data.fetch("members").pluck("user_id")).to eq([ olya.id, petro.id ])
     end
 
+    it "counts each score from 1 to 10" do
+      [ 10, 10, 1, 7 ].each { |score| review(release, by: olya, score: score) }
+
+      expect(member(olya)["score_counts"]).to eq([ 1, 0, 0, 0, 0, 0, 1, 0, 0, 2 ])
+    end
+
     it "picks the favourite and the most hated, earlier first on a tie" do
       loved = release
       review(loved, by: olya, score: 10, summary: "шедевр", at: Time.zone.local(2026, 3, 1))

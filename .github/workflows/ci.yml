@@ -54,8 +54,9 @@ jobs:
         options: --health-cmd="pg_isready" --health-interval=10s --health-timeout=5s --health-retries=3
 
     steps:
+      # ImageMagick draws the year recap cards (6 here, as on Heroku).
       - name: Install packages
-        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y build-essential git pkg-config
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y build-essential git pkg-config imagemagick
 
       - name: Checkout code
         uses: actions/checkout@v6

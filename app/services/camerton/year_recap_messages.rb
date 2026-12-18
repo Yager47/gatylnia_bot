@@ -3,7 +3,7 @@ require "erb"
 module Camerton
   # The year recap's messages, in the order they go out, as Telegram HTML:
   # intro, the year in numbers, the bottom songs and albums, the awards,
-  # each member's card, the top songs and albums, outro. A list or award with
+  # each member's image and text cards, the top songs and albums, outro. A list or award with
   # nothing in it is left out. `data` is YearRecapBuilder's; `chat` is the
   # chat it was built from, whose members' names, pseudonyms and share links
   # are used. Five queries however long the recap is.
@@ -30,7 +30,9 @@ module Camerton
       @year = data.fetch("year")
     end
 
-    # [{ "text" => html }, ...], ready for YearRecapDelivery#parts.
+    # [{ "text" => html } or { "card" => YearRecapCard's hash }, ...],
+    # ready for YearRecapDelivery#parts. Each member's image card goes just
+    # before their text card.
     def parts
       [
         "🎧 Камертон-#{@year}: підсумки року. Сідайте зручніше — роздаємо «Греммі».",
@@ -38,11 +40,11 @@ module Camerton
         ranking("bottom_songs"),
         ranking("bottom_albums"),
         *awards,
-        *@data.fetch("members").map { |member| card(member) },
+        *@data.fetch("members").flat_map { |member| [ image_card(member), card(member) ] },
         ranking("top_songs"),
         ranking("top_albums"),
         "🎆 З Новим #{@year + 1}-м! Слухаємо далі, камертони."
-      ].compact.map { |text| { "text" => text } }
+      ].compact.map { |part| part.is_a?(Hash) ? part : { "text" => part } }
     end
 
     private
@@ -85,6 +87,27 @@ module Camerton
         winners = award["user_ids"].map { |user_id| mention(user_id) }.join(", ")
         "#{icon} <b>#{title}</b>: #{winners} — #{value.call(award['value'])}"
       end
+    end
+
+    # What YearRecapCard draws, names resolved now: the job that sends it
+    # draws it later.
+    def image_card(member)
+      user = users.fetch(member["user_id"])
+      {
+        "card" => {
+          "name" => user.username.present? ? "@#{user.username}" : @chat.member_names.name(user),
+          "telegram_id" => user.telegram_id,
+          "year" => @year,
+          "title" => member["title"],
+          "scores" => member["scores"],
+          "average" => member["average"],
+          "streak_days" => member.dig("longest_streak", "days"),
+          "achievements" => member.dig("achievements", "count"),
+          "score_counts" => member["score_counts"],
+          "artist" => member.dig("top_artist", "name"),
+          "styles" => member["top_styles"].pluck("name")
+        }
+      }
     end
 
     def card(member)

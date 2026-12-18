@@ -47,6 +47,9 @@ gem "thruster", require: false
 
 gem "openai"
 
+# Draws the Camerton year recap's image cards (ImageMagick 6 on Heroku, 7 locally)
+gem "mini_magick", "~> 5.4"
+
 group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem
   gem "debug", platforms: %i[ mri windows ], require: "debug/prelude"

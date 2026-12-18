@@ -147,6 +147,7 @@ module Camerton
           "user_id" => user_id,
           "scores" => own.size,
           "average" => average(own),
+          "score_counts" => score_counts(own),
           "favourite" => favourite(own),
           "hated" => hated(own),
           "top_artist" => top_artist(own),
@@ -157,6 +158,12 @@ module Camerton
           "best_share" => best_share(user_id)
         }
       end
+    end
+
+    # How many of each score, 1 to 10: [count of 1s, ..., count of 10s].
+    def score_counts(own)
+      tally = own.map(&:score).tally
+      (1..10).map { |score| tally.fetch(score, 0) }
     end
 
     # The best-scored review, the earliest on a tie. `own` is in date order,
