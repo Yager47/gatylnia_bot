@@ -191,8 +191,63 @@ Production runs on Heroku (app `gatylnia`) as a single web dyno.
   releases shared a week ago (daily), the past week (Mondays) and the past
   month (the 1st).
 
-The Dockerfile and Kamal config (`config/deploy.yml`, `.kamal/`) are leftovers from the Rails generator and
-aren't used.
+### Moving to Hetzner (prepared, not live yet)
+
+Production is moving to the Hetzner server (ARM, Hetzner CAX) the bot shares
+with the Виставка Дисторшн EPK, deployed with Kamal. Until the cutover, the
+Heroku setup above is what runs.
+
+- **Image:** the [`Dockerfile`](Dockerfile) adds ffmpeg and ImageMagick 7.
+- **Containers** ([`config/deploy.yml`](config/deploy.yml)): one web container
+  (Puma with Solid Queue inside, restarted by Docker if it stops) behind
+  kamal-proxy, which serves `gatylnia-bot.vystavka-dystorshn.com` with a
+  Let's Encrypt certificate. Postgres 17 runs as a Kamal accessory, reachable
+  only on Kamal's Docker network as `gatylnia_bot-db`. Its port isn't published,
+  because Docker's published ports bypass the server's firewall.
+- **Secrets:** [`.kamal/secrets`](.kamal/secrets) holds no values. It reads
+  `POSTGRES_PASSWORD`, `TELEGRAM_BOT_API_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`,
+  `BOT_USERNAME`, `OPENAI_API_KEY`, `DISCOGS_TOKEN` and `YEAR_RECAP_OWNER_ID`
+  from the environment, plus `config/master.key`. CI gets them from GitHub
+  Actions secrets. On the Mac, keep them in a file outside the repo
+  (`chmod 600`) and load it before running kamal:
+
+  ```bash
+  set -a; source ~/.config/gatylnia_bot/kamal.env; set +a
+  ```
+
+  An unset variable would silently become an empty secret, so
+  [`.kamal/hooks/pre-build`](.kamal/hooks/pre-build) refuses to build when one
+  is missing.
+- **First boot:** `bin/kamal accessory boot db`, then `bin/kamal deploy`.
+  `bin/kamal console`, `bin/kamal logs` and `bin/kamal dbc` are shortcuts.
+
+### Database backups (Hetzner)
+
+[`server/backup-db`](server/backup-db) dumps the database every night at 03:30
+Kyiv time (a systemd timer on the server) and uploads it to a Cloudflare R2
+bucket, so a copy survives the server. It checks that the dump reads back
+before uploading, and posts to `ALERT_CHAT_ID` through the bot when anything
+fails. The bucket's lifecycle rule deletes old dumps.
+
+Install it on the server (as root):
+
+```bash
+apt-get install -y rclone
+install -m 755 server/backup-db /usr/local/bin/gatylnia-backup-db
+install -m 644 server/gatylnia-backup-db.service server/gatylnia-backup-db.timer /etc/systemd/system/
+install -m 600 /dev/null /etc/gatylnia-backup-db.env   # then fill in the settings listed in server/backup-db
+systemctl daemon-reload && systemctl enable --now gatylnia-backup-db.timer
+systemctl start gatylnia-backup-db                     # one run now; journalctl -u gatylnia-backup-db shows it
+```
+
+Restoring a dump (stop the app first, so nothing writes meanwhile):
+
+```bash
+bin/kamal app stop
+docker exec -i gatylnia_bot-db pg_restore --username gatylnia_bot --dbname gatylnia_bot_production \
+  --clean --if-exists --no-owner --no-acl < gatylnia.dump    # on the server
+bin/kamal app boot
+```
 
 ## Maintenance tasks
 
