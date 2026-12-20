@@ -3,10 +3,11 @@ require "telegram/bot"
 # A press of an inline button under one of the bot's messages in a group
 # chat (a callback query), in a chat with Camerton on. A Camerton::Menu
 # button runs its command for the presser and posts the answer as a new
-# message. A list page button (Camerton::ListPages) edits the message to
-# the page pressed, and its chat history row follows, when the presser is
-# who asked for the list. Every press is answered, ours or not, so the
-# button stops spinning; a retry's answer comes too late and is only logged.
+# message, and may switch the menu message to another screen. A list page
+# button (Camerton::ListPages) edits the message to the page pressed, and
+# its chat history row follows, when the presser is who asked for the list.
+# Every press is answered, ours or not, so the button stops spinning; a
+# retry's answer comes too late and is only logged.
 # Returns whether the press was ours.
 class CallbackQueryHandler
   def initialize(callback_query, client: TelegramClient.build)
@@ -19,8 +20,8 @@ class CallbackQueryHandler
     chat = Chat.find_by(telegram_id: message.dig(:chat, :id).to_s)
     return false unless chat&.camerton_enabled? && message[:message_id]
 
-    command = Camerton::Menu.command(@query[:data])
-    command ? run(chat, command) : turn_page(chat)
+    press = Camerton::Menu.press(@query[:data])
+    press ? menu(chat, press) : turn_page(chat)
   end
 
   private
@@ -30,12 +31,17 @@ class CallbackQueryHandler
     @query[:message] || {}
   end
 
+  def menu(chat, press)
+    run(chat, press.command) if press.command
+    edit(chat, Camerton::Menu.screen(press.screen)) if press.screen
+    true
+  end
+
   # As if the presser had typed "@bot <command>": they become a chat member.
   def run(chat, command)
     user = ChatMembers::Resolver.new(chat: chat, from: @query[:from]).call
     outcome = Response::BotCommand.new(user: user, chat: chat, text: "#{BotMention.text} #{command}").call
     Response::Delivery.new(chat: chat).call(outcome) if Response.answer?(outcome)
-    true
   end
 
   def turn_page(chat)
@@ -47,13 +53,14 @@ class CallbackQueryHandler
     true
   end
 
-  def edit(chat, page)
+  # Replaces the pressed message with `html` (a Response::Html) and its buttons.
+  def edit(chat, html)
     record = chat.messages.find_by(telegram_message_id: message[:message_id]) ||
       chat.messages.build(role: :assistant, telegram_message_id: message[:message_id])
-    record.content = page.text
+    record.content = html.text
     record.save! if record.persisted?
 
-    ChatMessenger.new(chat: chat, client: @client).edit(record, parse_mode: "HTML", link_preview: false, reply_markup: page.markup)
+    ChatMessenger.new(chat: chat, client: @client).edit(record, parse_mode: "HTML", link_preview: false, reply_markup: html.markup)
   end
 
   def answer

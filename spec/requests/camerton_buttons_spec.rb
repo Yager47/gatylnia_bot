@@ -82,14 +82,22 @@ RSpec.describe "Camerton buttons: menu and list pages", type: :request do
   end
 
   describe "menu" do
-    it "posts the menu for /menu and runs a pressed command for the presser as a new message" do
+    it "posts the menu for /menu, opens a list's sub-menu, and runs the pick for the presser as a new message" do
       post_update(command_update("/menu", update_id: 10))
       menu = fake_telegram.sent_messages.sole
+      menu_id = chat.messages.assistant.sole.telegram_message_id
       expect(menu[:text]).to eq("🎚 Камертон — що показати?")
       expect(menu[:reply_markup].inline_keyboard.first.map(&:callback_data)).to eq(%w[menu:to_listen menu:relisten])
+      olya = telegram_from(id: 777, first_name: "Оля", last_name: nil, username: "olya")
 
-      press("menu:to_listen", update_id: 11, message_id: chat.messages.assistant.sole.telegram_message_id,
-        from: telegram_from(id: 777, first_name: "Оля", last_name: nil, username: "olya"))
+      press("menu:to_listen", update_id: 11, message_id: menu_id, from: olya)
+
+      submenu = fake_telegram.edited_messages.last
+      expect(fake_telegram.sent_messages.size).to eq(1)
+      expect(submenu).to include(message_id: menu_id, text: "🎧 Шо послухати — які саме?")
+      expect(submenu[:reply_markup].inline_keyboard[2].first.switch_inline_query_current_chat).to eq("що послухати ")
+
+      press("menu:to_listen:all", update_id: 12, message_id: menu_id, from: olya)
 
       answer = fake_telegram.sent_messages.last
       expect(fake_telegram.sent_messages.size).to eq(2)
@@ -97,6 +105,14 @@ RSpec.describe "Camerton buttons: menu and list pages", type: :request do
       expect(answer[:reply_markup].inline_keyboard.first.map(&:callback_data)).to eq([ "pl:#{PagedList.sole.id}:1" ])
       expect(PagedList.sole.requested_by.telegram_id).to eq("777")
       expect(chat.users.find_by(telegram_id: "777")).to be_present
+      expect(fake_telegram.edited_messages.last).to include(message_id: menu_id, text: "🎚 Камертон — що показати?")
+      expect(chat.messages.find_by!(telegram_message_id: menu_id).content).to eq("🎚 Камертон — що показати?")
+    end
+
+    it "runs a plain button without touching the menu" do
+      press("menu:stats", update_id: 14, message_id: 5)
+
+      expect(fake_telegram.sent_messages.sole[:text]).to start_with("📊 Статистика Камертона:")
       expect(fake_telegram.edited_messages).to be_empty
     end
 
