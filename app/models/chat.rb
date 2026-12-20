@@ -8,6 +8,7 @@ class Chat < ApplicationRecord
   has_many :release_shares, dependent: :destroy
   has_many :reviews, dependent: :destroy
   has_many :release_skips, dependent: :destroy
+  has_many :paged_lists, dependent: :destroy
   has_many :audio_tracks, dependent: :destroy
   has_many :achievements, dependent: :destroy
   has_many :year_recaps, dependent: :destroy

@@ -4,6 +4,7 @@ class TelegramWebhookRegistration
     edited_message
     message_reaction
     message_reaction_count
+    callback_query
   ].freeze
 
   # Telegram allows 1-256 chars of A-Z, a-z, 0-9, _ and -; we require at least 32.

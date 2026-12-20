@@ -63,6 +63,11 @@ class FakeTelegramClient
     TelegramFile.new(file_path: "videos/file_#{params[:file_id]}.mp4")
   end
 
+  def answer_callback_query(**params)
+    @calls << [ :answer_callback_query, params ]
+    true
+  end
+
   def set_message_reaction(**params)
     @calls << [ :set_message_reaction, params ]
     true
