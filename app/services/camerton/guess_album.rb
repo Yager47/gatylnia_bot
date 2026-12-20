@@ -6,8 +6,8 @@ module Camerton
   # review of an album in this chat, with the names hidden (ReviewMasker),
   # and six albums from the chat as buttons. Only the player's press counts
   # (CallbackQueryHandler); it edits the message to the answer, who wrote
-  # the review and the player's tally, and adds a 🎯 Ще раз button that
-  # starts the next round as a new message.
+  # the review and the player's tally, and swaps the album buttons for a
+  # 🎯 Ще раз button that starts the next round as a new message.
   #
   # A review qualifies when it's of a resolved album, written by someone
   # else, not shown to this player before, and its replies have at least
@@ -167,21 +167,13 @@ module Camerton
     end
 
     def result(game)
-      right = game.release
-      verdict = game.correct? ? "✅ Вгадав!" : "❌ Мимо."
-      lines = [ "#{verdict} Це <b>#{escape(name(right))}</b>." ]
+      right = "<b>#{escape(name(game.release))}</b>"
+      lines = [ game.correct? ? "✅ Вгадав! Це #{right}." : "❌ Мимо: ти обрав #{escape(name(game.chosen_release))}. Це #{right}." ]
       lines << "Відгук: #{escape(reviewer(game))}" if game.review
       lines << tally(game)
 
       text = [ header(game), quote(game), lines.join("\n") ].join("\n\n")
-      buttons = game.options.each_with_index.map do |release, index|
-        mark = if release.id == game.release_id then "✅ "
-        elsif release.id == game.chosen_release_id then "❌ "
-        end
-        button("#{mark}#{label(release)}", game, index)
-      end
-      rows = buttons.each_slice(2).to_a << [ button("🎯 Ще раз", game, NEXT) ]
-      Response::Html.new(text: text, markup: keyboard(rows))
+      Response::Html.new(text: text, markup: keyboard([ [ button("🎯 Ще раз", game, NEXT) ] ]))
     end
 
     def header(game)

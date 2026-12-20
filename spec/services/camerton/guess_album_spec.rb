@@ -121,24 +121,22 @@ RSpec.describe Camerton::GuessAlbum do
       game.options.find { |release| release != albums.first }
     end
 
-    it "edits the message to the answer, the reviewer, the tally and a Ще раз button" do
+    it "edits the message to the answer, the reviewer, the tally and only a Ще раз button" do
       result = press("gg:#{game.id}:#{index_of(albums.first)}")
 
       expect(result.post).to be_nil
       expect(result.edit.text).to end_with(
         "</blockquote>\n\n✅ Вгадав! Це <b>Artist 0 — Album 0</b>.\nВідгук: Петро, 9/10\nРахунок: 1 з 1"
       )
-      expect(buttons(result.edit).flatten(1).map(&:first)).to include("✅ Artist 0 — Album 0")
-      expect(buttons(result.edit).last).to eq([ [ "🎯 Ще раз", "gg:#{game.id}:n" ] ])
+      expect(buttons(result.edit)).to eq([ [ [ "🎯 Ще раз", "gg:#{game.id}:n" ] ] ])
       expect(game.reload).to have_attributes(correct: true, chosen_release: albums.first, answered_at: be_present)
     end
 
-    it "marks a wrong pick and the right album" do
+    it "names a wrong pick and the right album" do
       result = press("gg:#{game.id}:#{index_of(wrong)}")
 
-      expect(result.edit.text).to include("❌ Мимо. Це <b>Artist 0 — Album 0</b>.", "Рахунок: 0 з 1")
-      labels = buttons(result.edit).flatten(1).map(&:first)
-      expect(labels).to include("✅ Artist 0 — Album 0", "❌ #{wrong.artist} — #{wrong.title}")
+      expect(result.edit.text).to include("❌ Мимо: ти обрав #{wrong.artist} — #{wrong.title}. Це <b>Artist 0 — Album 0</b>.", "Рахунок: 0 з 1")
+      expect(buttons(result.edit)).to eq([ [ [ "🎯 Ще раз", "gg:#{game.id}:n" ] ] ])
       expect(game.reload.correct).to be(false)
     end
 
