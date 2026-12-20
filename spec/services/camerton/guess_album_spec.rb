@@ -69,13 +69,19 @@ RSpec.describe Camerton::GuessAlbum do
     it "leaves out the player's own reviews, songs, short reviews, non-reviews and reviews they already had" do
       review(albums[0], by: player)
       review(create(:release, :resolved, artist: "Song", title: "Song"))
-      review(albums[1], text: "топ альбом 9/10")
+      review(albums[1], text: "топ")
       review(albums[2], score: nil, summary: nil)
       shown = review(albums[3])
       create(:guess_game, chat: chat, user: player, review: shown, release: albums[3], option_release_ids: albums.first(6).map(&:id))
 
       expect(start).to eq(described_class::NO_REVIEWS)
       expect(GuessGame.count).to eq(1)
+    end
+
+    it "takes a two-word review" do
+      review(albums.first, text: "топ альбом")
+
+      expect(start.text).to include("топ альбом")
     end
 
     it "gives other players the review someone else already had" do

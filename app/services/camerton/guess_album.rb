@@ -13,7 +13,7 @@ module Camerton
   # else, not shown to this player before, and its replies have at least
   # MIN_WORDS words, before masking and after.
   class GuessAlbum
-    MIN_WORDS = 8
+    MIN_WORDS = 2
     # Reviews to try when masking leaves one too short.
     CANDIDATES = 3
     # Button labels are cut to this many characters (two buttons per row).
