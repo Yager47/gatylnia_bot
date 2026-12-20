@@ -81,6 +81,63 @@ RSpec.describe "Camerton buttons: menu and list pages", type: :request do
     expect(TelegramUpdate.pluck(:status)).to eq(%w[ignored ignored])
   end
 
+  describe "вгадай альбом" do
+    let(:masker) { double("Camerton::ReviewMasker") }
+
+    before do
+      petro = create(:user, first_name: "Петро", last_name: nil, chats: [ chat ])
+      albums = Array.new(6) { |index| create(:release, :resolved, :album, artist: "Band #{index}", title: "LP #{index}") }
+      albums.each { |album| create(:release_share, chat: chat, release: album, user: petro) }
+      albums.first(2).each do |album|
+        review = create(:review, chat: chat, release: album, user: petro, score: 8)
+        create(:review_message, review: review, text: "#{album.artist} гітари як скло, вокал десь з іншої кімнати")
+      end
+      allow(Camerton::ReviewMasker).to receive(:new).and_return(masker)
+      allow(masker).to receive(:call) { |release:, messages:| messages.sole.text.sub(release.artist, "▒▒▒") }
+    end
+
+    def answer_data(game)
+      "gg:#{game.id}:#{game.option_release_ids.index(game.release_id)}"
+    end
+
+    it "starts from the menu, takes only the player's answer, and Ще раз posts the next round" do
+      press("menu:guess", update_id: 20, message_id: 5)
+
+      question = fake_telegram.sent_messages.sole
+      game = GuessGame.sole
+      expect(question).to include(parse_mode: "HTML")
+      expect(question[:text]).to include("<blockquote>▒▒▒ гітари як скло")
+      expect(question[:reply_markup].inline_keyboard.flatten.map(&:callback_data)).to eq((0..5).map { |index| "gg:#{game.id}:#{index}" })
+      message_id = chat.messages.assistant.sole.telegram_message_id
+      olya = telegram_from(id: 777, first_name: "Оля", last_name: nil, username: "olya")
+      create(:user, telegram_id: "777", chats: [ chat ])
+
+      press(answer_data(game), update_id: 21, message_id: message_id, from: olya)
+
+      expect(fake_telegram.edited_messages).to be_empty
+      expect(TelegramUpdate.find_by!(update_id: 21).status).to eq("ignored")
+
+      press(answer_data(game), update_id: 22, message_id: message_id)
+
+      edit = fake_telegram.edited_messages.sole
+      expect(edit).to include(message_id: message_id, parse_mode: "HTML")
+      expect(edit[:text]).to include("✅ Вгадав!", "Відгук: Петро, 8/10", "Рахунок: 1 з 1")
+      expect(chat.messages.find_by!(telegram_message_id: message_id).content).to eq(edit[:text])
+
+      press("gg:#{game.id}:n", update_id: 23, message_id: message_id)
+
+      expect(fake_telegram.sent_messages.size).to eq(2)
+      expect(fake_telegram.sent_messages.last[:text]).to include("🎯 <b>Вгадай альбом</b>")
+      expect(GuessGame.count).to eq(2)
+    end
+
+    it "starts from the command too" do
+      post_update(message_update(update_id: 30, text: "@test_bot вгадай альбом"))
+
+      expect(fake_telegram.sent_messages.sole[:text]).to include("Який це альбом?")
+    end
+  end
+
   describe "menu" do
     it "posts the menu for /menu, opens a list's sub-menu, and runs the pick for the presser as a new message" do
       post_update(command_update("/menu", update_id: 10))

@@ -18,9 +18,10 @@ RSpec.describe Camerton::Menu do
 
     expect(message).to be_a(Response::Html)
     expect(message.text).to eq("🎚 Камертон — що показати?")
-    expect(rows.map(&:size)).to eq([ 2, 2, 2, 2, 2, 2, 2 ])
+    expect(rows.map(&:size)).to eq([ 2, 2, 2, 2, 2, 2, 2, 1 ])
     expect(rows.first).to eq([ [ "🎧 Шо послухати", "menu:to_listen" ], [ "🔁 Шо переслухати", "menu:relisten" ] ])
-    expect(rows.last.map(&:first)).to eq([ "🏅 Ачівки", "🆘 Рятуй" ])
+    expect(rows[-2].map(&:first)).to eq([ "🏅 Ачівки", "🎯 Вгадай альбом" ])
+    expect(rows.last.map(&:first)).to eq([ "🆘 Рятуй" ])
   end
 
   it "has a sub-menu for each list: everything, songs, albums, a prefilled search, back" do
