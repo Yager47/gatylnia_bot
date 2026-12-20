@@ -43,10 +43,34 @@ RSpec.describe Camerton::ToListen do
     expect(to_listen).to eq("🎧 &lt;Olya &amp; Co&gt;: усе вже оцінено.")
   end
 
-  it "shows the 10 latest and how many more" do
+  it "shows the 10 latest and which page of how many" do
     12.times { |index| shared("R#{index}", at: index.days.ago) }
 
-    expect(names).to eq([ *(0..9).map { |index| "🎵 Artist — R#{index}" }, "і ще 2" ])
+    expect(names).to eq([ *(0..9).map { |index| "🎵 Artist — R#{index}" }, "", "сторінка 1 з 2 · усього 12" ])
+  end
+
+  describe "pages" do
+    before { 23.times { |index| shared("R#{index}", at: index.days.ago) } }
+
+    it "shows the next 10 on a later page" do
+      list = described_class.new(chat: chat, user: olya, page: 1)
+
+      expect(names(page: 1)).to eq([ *(10..19).map { |index| "🎵 Artist — R#{index}" }, "", "сторінка 2 з 3 · усього 23" ])
+      expect(list.pages).to eq(3)
+      expect(list.page).to eq(1)
+    end
+
+    it "shows the last page for one past it, as the list can shrink between presses" do
+      list = described_class.new(chat: chat, user: olya, page: 7)
+
+      expect(list.page).to eq(2)
+      expect(names(page: 7)).to eq([ *(20..22).map { |index| "🎵 Artist — R#{index}" }, "", "сторінка 3 з 3 · усього 23" ])
+    end
+
+    it "keeps the skips left after the page line on the member's own list" do
+      expect(to_listen(show_skips: true, page: 1).lines.last(3).map(&:strip))
+        .to eq([ "сторінка 2 з 3 · усього 23", "", "⏭ Пропусків лишилось цього місяця: 5/5" ])
+    end
   end
 
   it "orders a re-shared release by its latest share, once, and links to that share" do
@@ -150,7 +174,15 @@ RSpec.describe Camerton::ToListen do
       6.times { |index| shared("S#{index}", at: (2 * index).hours.ago) }
       6.times { |index| imported("I#{index}", at: (2 * index + 1).hours.ago) }
 
-      expect(names).to eq([ *(0..4).flat_map { |index| [ "🎵 Artist — S#{index}", "🎵 Artist — I#{index}" ] }, "і ще 2" ])
+      expect(names).to eq([ *(0..4).flat_map { |index| [ "🎵 Artist — S#{index}", "🎵 Artist — I#{index}" ] }, "", "сторінка 1 з 2 · усього 12" ])
+      expect(names(page: 1)).to eq([ "🎵 Artist — S5", "🎵 Artist — I5", "", "сторінка 2 з 2 · усього 12" ])
+    end
+
+    it "pages through shares and imports however they mix" do
+      3.times { |index| imported("I#{index}", at: index.hours.ago) }
+      12.times { |index| shared("S#{index}", at: (index + 3).hours.ago) }
+
+      expect(names(page: 1)).to eq([ *(7..11).map { |index| "🎵 Artist — S#{index}" }, "", "сторінка 2 з 2 · усього 15" ])
     end
 
     it "filters them by kind and genre, and counts an imported genre as found" do
@@ -202,7 +234,7 @@ RSpec.describe Camerton::ToListen do
     it "counts the rest within the filter" do
       11.times { |index| shared("More jazz #{index}", at: 1.day.ago, kind: :album, genres: [ "Jazz" ]) }
 
-      expect(names(query: "jazz").last).to eq("і ще 2")
+      expect(names(query: "jazz").last).to eq("сторінка 1 з 2 · усього 12")
     end
 
     it "tells all scored apart from text nobody shared, escaping it" do

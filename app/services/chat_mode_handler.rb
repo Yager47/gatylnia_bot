@@ -33,13 +33,13 @@ class ChatModeHandler
   def deliver(outcome)
     return outcome.outcomes.each { |part| deliver(part) } if outcome.is_a?(Response::Batch)
 
-    text, reply_to, parse_mode =
+    text, reply_to, parse_mode, markup =
       case outcome
-      when Response::Threaded then [ outcome.text, outcome.reply_to, nil ]
-      when Response::Html then [ outcome.text, nil, "HTML" ]
-      else [ outcome, nil, nil ]
+      when Response::Threaded then [ outcome.text, outcome.reply_to, nil, nil ]
+      when Response::Html then [ outcome.text, nil, "HTML", outcome.markup ]
+      else [ outcome, nil, nil, nil ]
       end
     reply = @chat.messages.create!(role: :assistant, content: text)
-    ChatMessenger.new(chat: @chat).deliver(reply, reply_to: reply_to, parse_mode: parse_mode, link_preview: parse_mode.nil?)
+    ChatMessenger.new(chat: @chat).deliver(reply, reply_to: reply_to, parse_mode: parse_mode, link_preview: parse_mode.nil?, reply_markup: markup)
   end
 end

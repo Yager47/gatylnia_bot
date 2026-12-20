@@ -16,7 +16,7 @@ RSpec.describe TelegramWebhookRegistration do
         [ :set_webhook, {
           url: url,
           secret_token: secret,
-          allowed_updates: %w[message edited_message message_reaction message_reaction_count]
+          allowed_updates: %w[message edited_message message_reaction message_reaction_count callback_query]
         } ]
       ])
     end

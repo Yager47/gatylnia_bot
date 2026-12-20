@@ -11,8 +11,8 @@ RSpec.describe Camerton::Relisten do
     release
   end
 
-  def text(kind: nil, query: nil, random: Random.new(1))
-    described_class.new(chat: chat, user: me, kind: kind, query: query, random: random).text
+  def text(kind: nil, query: nil, random: Random.new(1), page: 0)
+    described_class.new(chat: chat, user: me, kind: kind, query: query, random: random, page: page).text
   end
 
   def listed_titles(reply)
@@ -45,6 +45,34 @@ RSpec.describe Camerton::Relisten do
     expect(listed_titles(first).uniq.size).to eq(10)
     expect(listed_titles(first).to_set).not_to eq(listed_titles(second).to_set)
     expect(first.scan(/ · (\d+)$/).flatten.map(&:to_i)).to eq(first.scan(/ · (\d+)$/).flatten.map(&:to_i).sort.reverse)
+  end
+
+  describe "pages" do
+    before { 23.times { |n| scored("Album #{n}", 8 + (n % 3)) } }
+
+    it "pages through one shuffle per seed, without repeats, numbering on" do
+      pages = (0..2).map { |page| text(random: Random.new(5), page: page) }
+
+      expect(pages.flat_map { |page| listed_titles(page) }.sort).to eq((0..22).map { |n| "Album #{n}" }.sort)
+      expect(text(random: Random.new(5), page: 1)).to eq(pages[1])
+      expect(pages[1].scan(/^(\d+)\. /).flatten.map(&:to_i)).to eq((11..20).to_a)
+      expect(pages[0]).to end_with("\n\nсторінка 1 з 3 · усього 23")
+      expect(pages[2]).to end_with("\n\nсторінка 3 з 3 · усього 23")
+    end
+
+    it "shows the last page for one past it" do
+      list = described_class.new(chat: chat, user: me, random: Random.new(5), page: 9)
+
+      expect(list.pages).to eq(3)
+      expect(list.page).to eq(2)
+      expect(listed_titles(list.text).size).to eq(3)
+    end
+  end
+
+  it "has no page line when everything fits on one page" do
+    scored("Only", 9)
+
+    expect(text).not_to include("сторінка")
   end
 
   it "leaves out lower scores, replies that weren't reviews, other members and other chats" do

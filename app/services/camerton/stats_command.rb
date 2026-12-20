@@ -95,15 +95,14 @@ module Camerton
     end
 
     def relisten(kind, query)
-      Response::Html.new(text: Relisten.new(chat: @chat, user: @user, kind: KINDS[kind], query: query&.squish).text)
+      ListPages.start(PagedList.new(chat: @chat, user: @user, requested_by: @user, list: "relisten", kind: KINDS[kind], query: query&.squish, seed: ListPages.new_seed))
     end
 
     def to_listen(kind, query, username)
       member = username ? find_member(username) : @user
       return "Не знайшов @#{username} у цьому чаті." unless member
 
-      list = ToListen.new(chat: @chat, user: member, kind: KINDS[kind], query: query&.strip, show_skips: member == @user)
-      Response::Html.new(text: list.text)
+      ListPages.start(PagedList.new(chat: @chat, user: member, requested_by: @user, list: "to_listen", kind: KINDS[kind], query: query&.strip, show_skips: member == @user))
     end
 
     # Usernames are case-insensitive in Telegram; the command is lowercased.

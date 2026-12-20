@@ -13,7 +13,12 @@ module Response
   Threaded = Data.define(:text, :reply_to)
 
   # text in Telegram HTML; the responder escapes everything that isn't markup.
-  Html = Data.define(:text)
+  # markup: inline buttons under it (Telegram::Bot::Types::InlineKeyboardMarkup), if any.
+  Html = Data.define(:text, :markup) do
+    def initialize(text:, markup: nil)
+      super
+    end
+  end
 
   # outcomes: Strings, Threaded or Html, each sent as its own message, in order.
   Batch = Data.define(:outcomes)

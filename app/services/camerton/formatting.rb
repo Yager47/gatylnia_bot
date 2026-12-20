@@ -30,6 +30,12 @@ module Camerton
       link(release, release.url)
     end
 
+    # The last lines of a list longer than a page: ["", "сторінка 2 з 5 · усього 43"],
+    # or none for one page.
+    def page_footer(page, pages, total)
+      pages > 1 ? [ "", "сторінка #{page + 1} з #{pages} · усього #{total}" ] : []
+    end
+
     def link(release, url)
       %(<a href="#{ERB::Util.html_escape(url)}">#{ERB::Util.html_escape(release(release))}</a>)
     end

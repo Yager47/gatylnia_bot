@@ -474,10 +474,10 @@ RSpec.describe "Telegram webhook", type: :request do
 
   describe "unsupported update types" do
     it "acknowledges and ignores them" do
-      post_update({ update_id: 9, callback_query: { id: "1", data: "x" } })
+      post_update({ update_id: 9, shipping_query: { id: "1" } })
 
       expect(response).to have_http_status(:ok)
-      expect(TelegramUpdate.sole).to have_attributes(update_type: "callback_query", status: "ignored")
+      expect(TelegramUpdate.sole).to have_attributes(update_type: "shipping_query", status: "ignored")
       expect(Chat.count).to eq(0)
       expect(fake_telegram.sent_messages).to be_empty
     end

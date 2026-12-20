@@ -13,7 +13,9 @@ module TelegramUpdates
     def call
       return false unless group_chat?
 
-      if @update[:message_reaction].present?
+      if @update[:callback_query].present?
+        return CallbackQueryHandler.new(@update[:callback_query]).call
+      elsif @update[:message_reaction].present?
         MessageReactionHandler.new(@update[:message_reaction]).call
       elsif @update[:message_reaction_count].present?
         MessageReactionHandler.new(@update[:message_reaction_count], count_mode: true).call
@@ -41,7 +43,7 @@ module TelegramUpdates
     end
 
     def group_chat?
-      source = message || @update[:message_reaction] || @update[:message_reaction_count]
+      source = message || @update[:message_reaction] || @update[:message_reaction_count] || @update.dig(:callback_query, :message)
       GROUP_CHAT_TYPES.include?(source&.dig(:chat, :type))
     end
 

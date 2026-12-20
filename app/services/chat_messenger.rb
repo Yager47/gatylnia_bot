@@ -19,15 +19,18 @@ class ChatMessenger
   # message was deleted in the meantime.
   # parse_mode: "HTML" when the content is Telegram HTML (links, mentions).
   # link_preview: false hides the card Telegram adds for the first link.
+  # reply_markup: inline buttons, under the last part.
   # Long content is split at blank lines, else at line breaks (HTML tags never
   # span lines here); the message keeps the first part's id, and only that
   # part is threaded.
-  def deliver(message, reply_to: nil, parse_mode: nil, link_preview: true)
+  def deliver(message, reply_to: nil, parse_mode: nil, link_preview: true, reply_markup: nil)
     return if message.content.blank?
 
     @html = parse_mode == "HTML"
-    ids = chunks(message.content).each_with_index.map do |text, index|
-      send_text(text, reply_to: (reply_to if index.zero?), parse_mode: parse_mode, link_preview: link_preview)
+    parts = chunks(message.content)
+    ids = parts.each_with_index.map do |text, index|
+      send_text(text, reply_to: (reply_to if index.zero?), parse_mode: parse_mode, link_preview: link_preview,
+        reply_markup: (reply_markup if index == parts.size - 1))
     end
     message.update!(telegram_message_id: ids.first) if ids.first
   end
@@ -45,10 +48,12 @@ class ChatMessenger
   end
 
   # Replaces the text of a message already sent (one that fit in a single
-  # Telegram message) with its current content.
-  def edit(message, parse_mode: nil, link_preview: true)
+  # Telegram message) with its current content. reply_markup: its buttons
+  # from now on; without it, any buttons it had are removed.
+  def edit(message, parse_mode: nil, link_preview: true, reply_markup: nil)
     params = { chat_id: @chat.telegram_id, message_id: message.telegram_message_id, text: message.content }
     params[:parse_mode] = parse_mode if parse_mode
+    params[:reply_markup] = reply_markup if reply_markup
     params[:link_preview_options] = Telegram::Bot::Types::LinkPreviewOptions.new(is_disabled: true) unless link_preview
 
     @bot.api.edit_message_text(**params)
@@ -58,9 +63,10 @@ class ChatMessenger
 
   private
 
-  def send_text(text, reply_to:, parse_mode:, link_preview:)
+  def send_text(text, reply_to:, parse_mode:, link_preview:, reply_markup:)
     params = { chat_id: @chat.telegram_id, text: text }
     params[:parse_mode] = parse_mode if parse_mode
+    params[:reply_markup] = reply_markup if reply_markup
     params[:link_preview_options] = Telegram::Bot::Types::LinkPreviewOptions.new(is_disabled: true) unless link_preview
     if reply_to
       params[:reply_parameters] = Telegram::Bot::Types::ReplyParameters.new(message_id: reply_to, allow_sending_without_reply: true)

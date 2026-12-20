@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_18_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_20_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -113,6 +113,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_120000) do
     t.index ["chat_id"], name: "index_messages_on_chat_id"
     t.index ["reply_to_id"], name: "index_messages_on_reply_to_id"
     t.index ["user_id"], name: "index_messages_on_user_id"
+  end
+
+  create_table "paged_lists", force: :cascade do |t|
+    t.bigint "chat_id", null: false
+    t.bigint "user_id", null: false
+    t.bigint "requested_by_id", null: false
+    t.string "list", null: false
+    t.string "kind"
+    t.string "query"
+    t.integer "seed"
+    t.boolean "show_skips", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["chat_id"], name: "index_paged_lists_on_chat_id"
+    t.index ["requested_by_id"], name: "index_paged_lists_on_requested_by_id"
+    t.index ["user_id"], name: "index_paged_lists_on_user_id"
   end
 
   create_table "points", force: :cascade do |t|
@@ -411,6 +427,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_120000) do
   add_foreign_key "messages", "chats"
   add_foreign_key "messages", "messages", column: "reply_to_id"
   add_foreign_key "messages", "users"
+  add_foreign_key "paged_lists", "chats"
+  add_foreign_key "paged_lists", "users"
+  add_foreign_key "paged_lists", "users", column: "requested_by_id"
   add_foreign_key "points", "activities"
   add_foreign_key "points", "chats"
   add_foreign_key "points", "users"
