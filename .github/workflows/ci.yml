@@ -73,30 +73,63 @@ jobs:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/gatylnia_bot_test
         run: bin/rails db:test:prepare && bundle exec rspec
 
-  # Every push to main that passes CI goes to production, then
-  # bin/post-deploy-check confirms it came up healthy; a failure turns the run
-  # red. One deploy at a time; a newer push waits for the running one.
+  # Every push to main that passes CI goes to production on the Hetzner server
+  # (bin/kamal deploy: build on the ARM runner, start the new container, switch
+  # traffic once its /up passes), then bin/post-deploy-check confirms it came up
+  # healthy; a failure turns the run red. One deploy at a time; a newer push
+  # waits for the running one.
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [ scan_ruby, lint, test ]
-    runs-on: ubuntu-latest
+    # The server is ARM, so the image is built natively here.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
     concurrency:
       group: production-deploy
       cancel-in-progress: false
-    env:
-      HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
         with:
-          fetch-depth: 0 # Heroku's git endpoint needs the full history
+          ruby-version: .ruby-version
+          bundler-cache: true
 
-      - name: Install the Heroku CLI
-        run: npm install --global heroku@10.0.0
+      # The deploy key (~/.ssh/gatylnia_deploy on the Mac, authorized for root
+      # on the server) and the server's host key, pinned so the runner can't be
+      # pointed at another machine.
+      - name: Set up SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          echo "91.107.192.213 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFegHOHZDJqGOr63klSL1cvTI6FuTxFO6cgFUTDTNNHh" > ~/.ssh/known_hosts
 
-      - name: Push to Heroku
-        run: git push "https://heroku:${HEROKU_API_KEY}@git.heroku.com/gatylnia.git" "HEAD:refs/heads/main"
+      # .kamal/secrets reads config/master.key, as on the Mac.
+      - name: Write the master key
+        env:
+          RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
+        run: printf '%s' "$RAILS_MASTER_KEY" > config/master.key
+
+      # The rest of .kamal/secrets comes from the environment; the secrets are
+      # only given to the steps that need them.
+      - name: Deploy
+        env:
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          TELEGRAM_BOT_API_TOKEN: ${{ secrets.TELEGRAM_BOT_API_TOKEN }}
+          TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
+          BOT_USERNAME: ${{ secrets.BOT_USERNAME }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          DISCOGS_TOKEN: ${{ secrets.DISCOGS_TOKEN }}
+          YEAR_RECAP_OWNER_ID: ${{ secrets.YEAR_RECAP_OWNER_ID }}
+        run: bin/kamal deploy
 
       - name: Check the deploy
+        env:
+          TELEGRAM_BOT_API_TOKEN: ${{ secrets.TELEGRAM_BOT_API_TOKEN }}
         run: bin/post-deploy-check "$GITHUB_SHA"

@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
-# Checks that a commit's Heroku deploy came up healthy. Run after the push by
-# the CI deploy job, or by hand: bin/post-deploy-check <commit sha>
+# Checks that a commit's Kamal deploy came up healthy. Run by CI's deploy job
+# right after `bin/kamal deploy`, or by hand with TELEGRAM_BOT_API_TOKEN set:
+# bin/post-deploy-check <commit sha>
 #
-# 1. its release finished, and the release phase (migrations) succeeded;
-# 2. the new web dyno started Solid Queue's Worker (jobs run in-process);
-# 3. /up answers 200;
-# 4. ffmpeg runs on a one-off dyno: without it video notes quietly go
-#    unclassified (Video::FrameExtractor returns no frames);
-# 5. after a short settle, no boot timeout, memory error or crash in the
-#    platform logs since the release.
-# Needs the Heroku CLI logged in, or HEROKU_API_KEY set. Exits non-zero with
-# the reason, so a failed check turns the CI run red.
+# 1. the server runs that commit's container;
+# 2. the container started Solid Queue's Worker (jobs run in-process);
+# 3. https://<host>/up answers 200 through kamal-proxy and its certificate;
+# 4. ffmpeg and ImageMagick run in the container: without ffmpeg video notes
+#    quietly go unclassified, without ImageMagick recap cards fail;
+# 5. after a short settle the container is still up (not restarting), and
+#    Telegram's webhook points here with no delivery error since the deploy.
+# Exits non-zero with the reason, so a failed check turns the CI run red.
 set -euo pipefail
 
-app="${HEROKU_APP:-gatylnia}"
-health_url="${HEALTH_URL:-https://gatylnia-6e3de023de50.herokuapp.com/up}"
 sha="${1:?usage: bin/post-deploy-check <commit sha>}"
-timeout="${CHECK_TIMEOUT:-300}"
+host="${APP_HOST:-gatylnia-bot.vystavka-dystorshn.com}"
+timeout="${CHECK_TIMEOUT:-120}"
 settle="${SETTLE_SECONDS:-30}"
+checked_from="$(date +%s)"
 
 fail() {
   echo "::error::Deploy check failed: $*"
@@ -30,47 +30,42 @@ wait_or_fail() {
   sleep 5
 }
 
-# Heroku names a git deploy's release "Deploy <first 8 characters of the sha>".
-release=""
-until [[ -n "$release" && "$(jq -r .status <<<"$release")" != "pending" ]]; do
-  [[ -n "$release" ]] && wait_or_fail "release for ${sha:0:8} still pending after ${timeout}s"
-  release="$(heroku releases -a "$app" -n 10 --json |
-    jq -c --arg description "Deploy ${sha:0:8}" 'first(.[] | select(.description == $description)) // empty')"
-  [[ -z "$release" ]] && wait_or_fail "no release for ${sha:0:8}"
-done
+# Kamal echoes each command it runs, so match the output, not the command:
+# "SolidQueue-1.7.2 Started Worker", "ffmpeg version 7.1", "Version: ImageMagick".
+bin/kamal app version 2>&1 | grep -q "$sha" ||
+  fail "the server doesn't run ${sha:0:8} (bin/kamal app version)"
+echo "Running ${sha:0:8}."
 
-version="$(jq -r .version <<<"$release")"
-status="$(jq -r .status <<<"$release")"
-if [[ "$status" != "succeeded" ]]; then
-  heroku releases:output "v$version" -a "$app" || true
-  fail "release v$version $status (release phase output above)"
-fi
-echo "Release v$version succeeded."
-
-logs_since_release() {
-  heroku logs -n 1500 -a "$app" | sed -n "/Release v$version created/,\$p"
-}
-
-until logs_since_release | grep "Started Worker" >/dev/null; do
-  wait_or_fail "Solid Queue Worker didn't start after v$version"
+until bin/kamal app logs --since 15m --grep "Started Worker" 2>&1 | grep -Eq "SolidQueue-[0-9.]+ Started Worker"; do
+  wait_or_fail "Solid Queue Worker didn't start in ${sha:0:8}"
 done
 echo "Solid Queue Worker started."
 
-until [[ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$health_url")" == "200" ]]; do
-  wait_or_fail "$health_url didn't return 200"
+until [[ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "https://${host}/up")" == "200" ]]; do
+  wait_or_fail "https://${host}/up didn't return 200"
 done
-echo "$health_url returned 200."
+echo "https://${host}/up returned 200."
 
-# The ffmpeg buildpack installs it at build time; nothing in the app fails
-# loudly when it's missing.
-heroku run --no-tty --exit-code -a "$app" -- ffmpeg -hide_banner -version >/dev/null 2>&1 ||
-  fail "ffmpeg doesn't run on a v$version dyno (check the ffmpeg buildpack)"
-echo "ffmpeg runs."
+bin/kamal app exec --reuse "ffmpeg -hide_banner -version" 2>&1 | grep -q "ffmpeg version" ||
+  fail "ffmpeg doesn't run in the container (check the Dockerfile's packages)"
+bin/kamal app exec --reuse "magick -version" 2>&1 | grep -q "Version: ImageMagick" ||
+  fail "ImageMagick doesn't run in the container (check the Dockerfile's packages)"
+echo "ffmpeg and ImageMagick run."
 
-# R10 boot timeout, R14/R15 memory, H10 app crashed, or a dyno crash.
 sleep "$settle"
-if problems="$(logs_since_release | grep -E 'Error R1[0-9]|code=H10|State changed from [a-z]+ to crashed')"; then
-  echo "$problems"
-  fail "platform errors since v$version (above)"
+bin/kamal app details 2>&1 | grep -q " Up " ||
+  fail "the container isn't up ${settle}s after the deploy (bin/kamal app details)"
+
+# The token goes to curl on stdin, so it isn't in the runner's process list.
+info="$(curl -sS --max-time 15 -K - <<EOF
+url = "https://api.telegram.org/bot${TELEGRAM_BOT_API_TOKEN:?TELEGRAM_BOT_API_TOKEN is needed for the webhook check}/getWebhookInfo"
+EOF
+)"
+[[ "$(jq -r .ok <<<"$info")" == "true" ]] || fail "getWebhookInfo failed: $(jq -r .description <<<"$info")"
+webhook_url="$(jq -r .result.url <<<"$info")"
+[[ "$webhook_url" == "https://${host}/telegram/webhook" ]] ||
+  fail "the webhook points at ${webhook_url:-nothing}, not https://${host}/telegram/webhook"
+if (($(jq -r '.result.last_error_date // 0' <<<"$info") >= checked_from)); then
+  fail "Telegram reports a webhook error: $(jq -r .result.last_error_message <<<"$info")"
 fi
-echo "No platform errors since v$version. Deploy of ${sha:0:8} is healthy."
+echo "The container is up and Telegram delivers updates. Deploy of ${sha:0:8} is healthy."
