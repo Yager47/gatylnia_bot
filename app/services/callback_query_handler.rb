@@ -6,6 +6,9 @@ require "telegram/bot"
 # message, and may switch the menu message to another screen. A list page
 # button (Camerton::ListPages) edits the message to the page pressed, and
 # its chat history row follows, when the presser is who asked for the list.
+# A "вгадай альбом" button (Camerton::GuessAlbum) counts only for the
+# player: an album edits the message to the answer, 🎯 Ще раз posts the next
+# round as a new message.
 # Every press is answered, ours or not, so the button stops spinning; a
 # retry's answer comes too late and is only logged.
 # Returns whether the press was ours.
@@ -21,7 +24,10 @@ class CallbackQueryHandler
     return false unless chat&.camerton_enabled? && message[:message_id]
 
     press = Camerton::Menu.press(@query[:data])
-    press ? menu(chat, press) : turn_page(chat)
+    return menu(chat, press) if press
+    return guess(chat) if Camerton::GuessAlbum.ours?(@query[:data])
+
+    turn_page(chat)
   end
 
   private
@@ -44,13 +50,26 @@ class CallbackQueryHandler
     Response::Delivery.new(chat: chat).call(outcome) if Response.answer?(outcome)
   end
 
+  def guess(chat)
+    press = Camerton::GuessAlbum.press(chat: chat, user: presser, data: @query[:data])
+    return false unless press
+
+    edit(chat, press.edit) if press.edit
+    Response::Delivery.new(chat: chat).call(press.post) if press.post
+    true
+  end
+
   def turn_page(chat)
-    presser = User.find_by(telegram_id: @query.dig(:from, :id).to_s)
     page = Camerton::ListPages.turn(chat: chat, user: presser, data: @query[:data])
     return false unless page
 
     edit(chat, page)
     true
+  end
+
+  # Nil when the bot doesn't know who pressed.
+  def presser
+    User.find_by(telegram_id: @query.dig(:from, :id).to_s)
   end
 
   # Replaces the pressed message with `html` (a Response::Html) and its buttons.

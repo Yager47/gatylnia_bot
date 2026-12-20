@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_20_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_20_150000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -96,6 +96,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_20_120000) do
     t.datetime "updated_at", null: false
     t.index ["chat_id", "created_at"], name: "index_entries_on_chat_id_and_created_at"
     t.index ["user_id"], name: "index_entries_on_user_id"
+  end
+
+  create_table "guess_games", force: :cascade do |t|
+    t.bigint "chat_id", null: false
+    t.bigint "user_id", null: false
+    t.bigint "review_id"
+    t.bigint "release_id", null: false
+    t.bigint "option_release_ids", null: false, array: true
+    t.text "review_text", null: false
+    t.bigint "chosen_release_id"
+    t.boolean "correct"
+    t.datetime "answered_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["chat_id", "user_id"], name: "index_guess_games_on_chat_id_and_user_id"
+    t.index ["release_id"], name: "index_guess_games_on_release_id"
+    t.index ["review_id"], name: "index_guess_games_on_review_id"
+    t.index ["user_id"], name: "index_guess_games_on_user_id"
   end
 
   create_table "messages", force: :cascade do |t|
@@ -424,6 +442,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_20_120000) do
   add_foreign_key "chat_users", "users"
   add_foreign_key "entries", "chats"
   add_foreign_key "entries", "users"
+  add_foreign_key "guess_games", "chats"
+  add_foreign_key "guess_games", "releases"
+  add_foreign_key "guess_games", "releases", column: "chosen_release_id"
+  add_foreign_key "guess_games", "reviews"
+  add_foreign_key "guess_games", "users"
   add_foreign_key "messages", "chats"
   add_foreign_key "messages", "messages", column: "reply_to_id"
   add_foreign_key "messages", "users"
