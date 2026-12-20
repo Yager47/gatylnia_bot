@@ -78,6 +78,11 @@ class FakeTelegramClient
     true
   end
 
+  def set_my_commands(**params)
+    @calls << [ :set_my_commands, params ]
+    true
+  end
+
   def delete_webhook(**params)
     @calls << [ :delete_webhook, params ]
     true

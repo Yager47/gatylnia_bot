@@ -1,9 +1,11 @@
 require "telegram/bot"
 
 # A press of an inline button under one of the bot's messages in a group
-# chat (a callback query). The only buttons so far are Camerton's list pages
-# (Camerton::ListPages): the message is edited to the page pressed, and its
-# chat history row follows, when the presser is who asked for the list. Every press is answered, ours or not, so the
+# chat (a callback query), in a chat with Camerton on. A Camerton::Menu
+# button runs its command for the presser and posts the answer as a new
+# message. A list page button (Camerton::ListPages) edits the message to
+# the page pressed, and its chat history row follows, when the presser is
+# who asked for the list. Every press is answered, ours or not, so the
 # button stops spinning; a retry's answer comes too late and is only logged.
 # Returns whether the press was ours.
 class CallbackQueryHandler
@@ -17,12 +19,8 @@ class CallbackQueryHandler
     chat = Chat.find_by(telegram_id: message.dig(:chat, :id).to_s)
     return false unless chat&.camerton_enabled? && message[:message_id]
 
-    presser = User.find_by(telegram_id: @query.dig(:from, :id).to_s)
-    page = Camerton::ListPages.turn(chat: chat, user: presser, data: @query[:data])
-    return false unless page
-
-    edit(chat, page)
-    true
+    command = Camerton::Menu.command(@query[:data])
+    command ? run(chat, command) : turn_page(chat)
   end
 
   private
@@ -30,6 +28,23 @@ class CallbackQueryHandler
   # Telegram leaves the message out when it's too old to show; its chat stays.
   def message
     @query[:message] || {}
+  end
+
+  # As if the presser had typed "@bot <command>": they become a chat member.
+  def run(chat, command)
+    user = ChatMembers::Resolver.new(chat: chat, from: @query[:from]).call
+    outcome = Response::BotCommand.new(user: user, chat: chat, text: "#{BotMention.text} #{command}").call
+    Response::Delivery.new(chat: chat).call(outcome) if Response.answer?(outcome)
+    true
+  end
+
+  def turn_page(chat)
+    presser = User.find_by(telegram_id: @query.dig(:from, :id).to_s)
+    page = Camerton::ListPages.turn(chat: chat, user: presser, data: @query[:data])
+    return false unless page
+
+    edit(chat, page)
+    true
   end
 
   def edit(chat, page)

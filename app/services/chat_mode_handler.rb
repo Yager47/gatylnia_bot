@@ -28,18 +28,7 @@ class ChatModeHandler
 
   # outcome: a String, a Response::Threaded to answer a given message, a
   # Response::Html, or a Response::Batch of those, each its own message.
-  # HTML replies are lists ("що послухати", help), so a preview of their
-  # first link would only get in the way.
   def deliver(outcome)
-    return outcome.outcomes.each { |part| deliver(part) } if outcome.is_a?(Response::Batch)
-
-    text, reply_to, parse_mode, markup =
-      case outcome
-      when Response::Threaded then [ outcome.text, outcome.reply_to, nil, nil ]
-      when Response::Html then [ outcome.text, nil, "HTML", outcome.markup ]
-      else [ outcome, nil, nil, nil ]
-      end
-    reply = @chat.messages.create!(role: :assistant, content: text)
-    ChatMessenger.new(chat: @chat).deliver(reply, reply_to: reply_to, parse_mode: parse_mode, link_preview: parse_mode.nil?, reply_markup: markup)
+    Response::Delivery.new(chat: @chat).call(outcome)
   end
 end

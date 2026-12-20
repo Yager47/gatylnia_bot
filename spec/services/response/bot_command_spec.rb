@@ -377,4 +377,30 @@ RSpec.describe Response::BotCommand do
     ActiveSupport::Notifications.subscribed(counter, "sql.active_record", &block)
     count
   end
+
+  describe "menu" do
+    def command(text)
+      described_class.new(user: user, chat: chat, text: text).call
+    end
+
+    it "opens the Camerton menu for /menu, /menu@bot or a bare mention, with Camerton on" do
+      chat.update!(camerton_enabled: true)
+
+      [ "@test_bot", " @test_bot ", "/menu", "/menu@test_bot" ].each do |text|
+        expect(command(text)).to eq(Camerton::Menu.message), text
+      end
+    end
+
+    it "leaves a bare mention to the other responders and explains /menu with Camerton off" do
+      expect(command("@test_bot")).to be_nil
+      expect(command("/menu")).to eq("Меню є лише в Камертоні, а він тут вимкнений.")
+    end
+
+    it "isn't opened by another bot's /menu or a mention with text" do
+      chat.update!(camerton_enabled: true)
+
+      expect(command("/menu@other_bot")).to be_nil
+      expect(command("@test_bot топ")).not_to eq(Camerton::Menu.message)
+    end
+  end
 end

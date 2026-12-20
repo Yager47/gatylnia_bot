@@ -1,6 +1,6 @@
 require "rails_helper"
 
-RSpec.describe "Camerton list pages (Ще button)", type: :request do
+RSpec.describe "Camerton buttons: menu and list pages", type: :request do
   let!(:chat) { create(:chat, telegram_id: "-1001234567890", mode: :quiet, camerton_enabled: true) }
 
   def post_update(payload)
@@ -79,5 +79,41 @@ RSpec.describe "Camerton list pages (Ще button)", type: :request do
 
     expect(fake_telegram.edited_messages).to be_empty
     expect(TelegramUpdate.pluck(:status)).to eq(%w[ignored ignored])
+  end
+
+  describe "menu" do
+    it "posts the menu for /menu and runs a pressed command for the presser as a new message" do
+      post_update(command_update("/menu", update_id: 10))
+      menu = fake_telegram.sent_messages.sole
+      expect(menu[:text]).to eq("🎚 Камертон — що показати?")
+      expect(menu[:reply_markup].inline_keyboard.first.map(&:callback_data)).to eq(%w[menu:to_listen menu:relisten])
+
+      press("menu:to_listen", update_id: 11, message_id: chat.messages.assistant.sole.telegram_message_id,
+        from: telegram_from(id: 777, first_name: "Оля", last_name: nil, username: "olya"))
+
+      answer = fake_telegram.sent_messages.last
+      expect(fake_telegram.sent_messages.size).to eq(2)
+      expect(answer[:text]).to start_with("🎧 Що ще послухати — Оля:")
+      expect(answer[:reply_markup].inline_keyboard.first.map(&:callback_data)).to eq([ "pl:#{PagedList.sole.id}:1" ])
+      expect(PagedList.sole.requested_by.telegram_id).to eq("777")
+      expect(chat.users.find_by(telegram_id: "777")).to be_present
+      expect(fake_telegram.edited_messages).to be_empty
+    end
+
+    it "answers Рятуй with the help as a new message" do
+      press("menu:help", update_id: 13, message_id: 5)
+
+      expect(fake_telegram.sent_messages.sole).to include(parse_mode: "HTML")
+      expect(fake_telegram.sent_messages.sole[:text]).to include("Камертон 🎵:")
+    end
+
+    it "ignores menu presses in a chat with Camerton off" do
+      chat.update!(camerton_enabled: false)
+
+      press("menu:top", update_id: 12, message_id: 5)
+
+      expect(fake_telegram.sent_messages).to be_empty
+      expect(TelegramUpdate.sole.status).to eq("ignored")
+    end
   end
 end
