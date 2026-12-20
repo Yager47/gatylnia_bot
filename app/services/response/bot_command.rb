@@ -31,11 +31,13 @@ module Response
       @user = user
       @chat = chat
       @reply_to_message = reply_to_message
+      @text = text.strip
       # nil unless the text starts with the mention followed by a command.
       @command = text[/\A#{Regexp.escape(BotMention.text)}\s+(.+)/m, 1]
     end
 
     def call
+      return process_menu if menu?
       return unless @command
 
       process_help || process_mode || process_camerton || process_notes_toggle || process_notes || process_year_recap || process_camerton_stats || mode_reply
@@ -58,6 +60,19 @@ module Response
 
     def process_ai_order
       AiOrder.new(user: @user, command: @command, chat: @chat).call
+    end
+
+    # "/menu" (or "/menu@bot") or a bare "@bot".
+    def menu?
+      [ BotMention.text, "/menu", "/menu#{BotMention.text}" ].include?(@text)
+    end
+
+    # Every mode, when Camerton is on. Elsewhere a bare "@bot" is left to the
+    # other responders, as before the menu.
+    def process_menu
+      return Camerton::Menu.message if @chat.camerton_enabled?
+
+      reply("Меню є лише в Камертоні, а він тут вимкнений.") unless @text == BotMention.text
     end
 
     # Every mode.
