@@ -5,20 +5,22 @@ module Camerton
   # chat per calendar month (Kyiv); unused ones don't carry over. A release
   # the member owns (ReleaseOwners), has scored or has already skipped
   # can't be skipped and costs nothing. A release only in a ratings import
-  # has no share to reply to: re-share it, then skip that share.
+  # has no share to reply to: re-share it, then skip that share. The release
+  # menu's Пропусти (ReleaseMenu) passes the share itself.
   class ReleaseSkipper
     NOT_A_REPLY = "Відповідай цією командою на посилання з релізом або на мою відповідь під ним.".freeze
 
-    def initialize(chat:, user:, reply_to_message:, now: Time.current)
+    def initialize(chat:, user:, reply_to_message: nil, share: nil, now: Time.current)
       @chat = chat
       @user = user
       @reply_to_message = reply_to_message
+      @share = share
       @now = now
     end
 
     # Plain text for the reply.
     def call
-      share = RepliedShare.find(chat: @chat, reply_to_message: @reply_to_message, replied_at: @now)
+      share = @share || RepliedShare.find(chat: @chat, reply_to_message: @reply_to_message, replied_at: @now)
       return NOT_A_REPLY unless share
 
       release = share.release

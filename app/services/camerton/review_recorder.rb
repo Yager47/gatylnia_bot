@@ -57,9 +57,12 @@ module Camerton
       @message[:text] || @message[:caption]
     end
 
-    # "@bot оцінки" in reply to a share asks about it; it isn't feedback.
+    # "@bot оцінки" or "/menu" (ReleaseMenu) in reply to a share asks about
+    # it; it isn't feedback. A slash command is told by Telegram's entity,
+    # so a review that starts with "/" still counts.
     def bot_command?
-      text.downcase.start_with?(BotMention.text)
+      text.downcase.start_with?(BotMention.text) ||
+        Array(@message[:entities]).any? { |entity| entity[:type] == "bot_command" && entity[:offset].to_i.zero? }
     end
 
     def sent_at
