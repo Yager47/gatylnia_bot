@@ -180,6 +180,42 @@ RSpec.describe "Camerton buttons: menu and list pages", type: :request do
       expect(fake_telegram.sent_messages.sole[:text]).to include("Камертон 🎵:")
     end
 
+    describe "release menu" do
+      let(:release) { create(:release, :resolved, artist: "Queen", title: "Bohemian Rhapsody") }
+      let!(:share) { create(:release_share, chat: chat, release: release, telegram_message_id: 300) }
+      let(:olya) { telegram_from(id: 777, first_name: "Оля", last_name: nil, username: "olya") }
+
+      it "posts the release menu for /menu in reply to a release, and runs a press on it for the presser" do
+        post_update(command_update("/menu", update_id: 40, reply_to_message: telegram_message(text: release.url, message_id: 300)))
+
+        menu = fake_telegram.sent_messages.sole
+        expect(menu[:text]).to end_with("🎵 Queen — Bohemian Rhapsody</a> — що показати?")
+        expect(menu[:reply_markup].inline_keyboard.first.map(&:callback_data)).to eq([ "rel:#{share.id}:card", "rel:#{share.id}:skip" ])
+        menu_id = chat.messages.assistant.sole.telegram_message_id
+
+        press("rel:#{share.id}:card", update_id: 41, message_id: menu_id)
+
+        expect(fake_telegram.sent_messages.last[:text]).to start_with("🎵 Queen — Bohemian Rhapsody · пісня\nОцінок ще нема.")
+
+        press("rel:#{share.id}:skip", update_id: 42, message_id: menu_id, from: olya)
+
+        expect(fake_telegram.sent_messages.last[:text]).to start_with("⏭ Пропустив 🎵 Queen — Bohemian Rhapsody.")
+        expect(ReleaseSkip.sole.user.telegram_id).to eq("777")
+        expect(fake_telegram.sent_messages.size).to eq(3)
+        expect(fake_telegram.edited_messages).to be_empty
+      end
+
+      it "ignores a press on another chat's share" do
+        other = create(:release_share, chat: create(:chat, camerton_enabled: true), release: release)
+
+        press("rel:#{other.id}:skip", update_id: 43, message_id: 5)
+
+        expect(fake_telegram.sent_messages).to be_empty
+        expect(ReleaseSkip.count).to eq(0)
+        expect(TelegramUpdate.sole.status).to eq("ignored")
+      end
+    end
+
     it "ignores menu presses in a chat with Camerton off" do
       chat.update!(camerton_enabled: false)
 

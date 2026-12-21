@@ -396,6 +396,26 @@ RSpec.describe Response::BotCommand do
       expect(command("/menu")).to eq("Меню є лише в Камертоні, а він тут вимкнений.")
     end
 
+    it "opens the release menu instead in reply to a shared release or its announcement" do
+      chat.update!(camerton_enabled: true)
+      share = create(:release_share, chat: chat, telegram_message_id: 42, announcement_telegram_message_id: 43)
+
+      [ 42, 43 ].each do |message_id|
+        [ "/menu", "@test_bot" ].each do |text|
+          menu = described_class.new(user: user, chat: chat, text: text, reply_to_message: { message_id: message_id }).call
+          expect(menu).to eq(Camerton::ReleaseMenu.message(share)), "#{text} → #{message_id}"
+        end
+      end
+    end
+
+    it "opens the main menu in reply to anything else" do
+      chat.update!(camerton_enabled: true)
+
+      menu = described_class.new(user: user, chat: chat, text: "/menu", reply_to_message: { message_id: 999, text: "привіт" }).call
+
+      expect(menu).to eq(Camerton::Menu.message)
+    end
+
     it "isn't opened by another bot's /menu or a mention with text" do
       chat.update!(camerton_enabled: true)
 

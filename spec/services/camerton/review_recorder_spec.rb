@@ -27,6 +27,16 @@ RSpec.describe Camerton::ReviewRecorder do
     expect(ScoreReviewJob).to have_been_enqueued.with(review)
   end
 
+  it "leaves a slash command in reply to a share to the bot, but counts a review that starts with a slash" do
+    dispatch(reply_update(text: "/menu", entities: [ { type: "bot_command", offset: 0, length: 5 } ]))
+
+    expect(Review.count).to eq(0)
+
+    dispatch(reply_update(text: "/10 за саунд, а так 6", message_id: 101))
+
+    expect(Review.sole.messages.sole.text).to eq("/10 за саунд, а так 6")
+  end
+
   it "counts a reply to the bot's announcement too" do
     dispatch(reply_update(text: "мід", to: 43))
 

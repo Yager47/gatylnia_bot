@@ -3,7 +3,8 @@ require "telegram/bot"
 # A press of an inline button under one of the bot's messages in a group
 # chat (a callback query), in a chat with Camerton on. A Camerton::Menu
 # button runs its command for the presser and posts the answer as a new
-# message, and may switch the menu message to another screen. A list page
+# message, and may switch the menu message to another screen. A release
+# menu button (Camerton::ReleaseMenu) does the same for its share. A list page
 # button (Camerton::ListPages) edits the message to the page pressed, and
 # its chat history row follows, when the presser is who asked for the list.
 # A "вгадай альбом" button (Camerton::GuessAlbum) counts only for the
@@ -25,6 +26,9 @@ class CallbackQueryHandler
 
     press = Camerton::Menu.press(@query[:data])
     return menu(chat, press) if press
+
+    release_press = Camerton::ReleaseMenu.press(@query[:data])
+    return release_menu(chat, release_press) if release_press
     return guess(chat) if Camerton::GuessAlbum.ours?(@query[:data])
 
     turn_page(chat)
@@ -45,8 +49,25 @@ class CallbackQueryHandler
 
   # As if the presser had typed "@bot <command>": they become a chat member.
   def run(chat, command)
-    user = ChatMembers::Resolver.new(chat: chat, from: @query[:from]).call
-    outcome = Response::BotCommand.new(user: user, chat: chat, text: "#{BotMention.text} #{command}").call
+    outcome = Response::BotCommand.new(user: member(chat), chat: chat, text: "#{BotMention.text} #{command}").call
+    deliver(chat, outcome)
+  end
+
+  # Only a share of this chat: callback data can be forged.
+  def release_menu(chat, press)
+    share = chat.release_shares.find_by(id: press.share_id)
+    return false unless share
+
+    deliver(chat, Camerton::ReleaseMenu.answer(share: share, action: press.action, user: member(chat)))
+    true
+  end
+
+  # The presser, made a chat member if they weren't one.
+  def member(chat)
+    ChatMembers::Resolver.new(chat: chat, from: @query[:from]).call
+  end
+
+  def deliver(chat, outcome)
     Response::Delivery.new(chat: chat).call(outcome) if Response.answer?(outcome)
   end
 

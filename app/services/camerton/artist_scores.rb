@@ -54,6 +54,13 @@ module Camerton
       parts
     end
 
+    # The messages as Response::Html, or a Response::Batch of them when the
+    # list takes more than one.
+    def response
+      html = messages.map { |text| Response::Html.new(text: text) }
+      html.one? ? html.first : Response::Batch.new(outcomes: html)
+    end
+
     private
 
     def query

@@ -30,6 +30,15 @@ RSpec.describe Camerton::ReleaseSkipper do
     expect(skip(43)).to start_with("⏭ Пропустив")
   end
 
+  it "skips a share passed in, as the release menu's button does" do
+    release = shared(message_id: 42)
+
+    result = described_class.new(chat: chat, user: olya, share: release.shares.sole, now: now).call
+
+    expect(result).to start_with("⏭ Пропустив 🎵 Artist — Song.")
+    expect(ReleaseSkip.sole).to have_attributes(user: olya, release: release)
+  end
+
   it "explains how to use it when it isn't a reply to a release" do
     expect(described_class.new(chat: chat, user: olya, reply_to_message: nil, now: now).call).to eq(described_class::NOT_A_REPLY)
     expect(skip(999)).to eq(described_class::NOT_A_REPLY)

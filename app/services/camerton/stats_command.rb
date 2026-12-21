@@ -83,9 +83,7 @@ module Camerton
     end
 
     def artist_scores(kind, artist, mine:)
-      scores = ArtistScores.new(chat: @chat, artist: artist, kind: KINDS[kind], user: (@user if mine))
-      messages = scores.messages.map { |text| Response::Html.new(text: text) }
-      messages.one? ? messages.first : Response::Batch.new(outcomes: messages)
+      ArtistScores.new(chat: @chat, artist: artist, kind: KINDS[kind], user: (@user if mine)).response
     end
 
     def taste_match(username)
