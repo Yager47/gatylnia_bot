@@ -152,7 +152,7 @@ RSpec.describe "Camerton buttons: menu and list pages", type: :request do
       submenu = fake_telegram.edited_messages.last
       expect(fake_telegram.sent_messages.size).to eq(1)
       expect(submenu).to include(message_id: menu_id, text: "🎧 Шо послухати — які саме?")
-      expect(submenu[:reply_markup].inline_keyboard[2].first.switch_inline_query_current_chat).to eq("що послухати ")
+      expect(submenu[:reply_markup].inline_keyboard[2].first.callback_data).to eq("menu:to_listen:genres")
 
       press("menu:to_listen:all", update_id: 12, message_id: menu_id, from: olya)
 
@@ -164,6 +164,21 @@ RSpec.describe "Camerton buttons: menu and list pages", type: :request do
       expect(chat.users.find_by(telegram_id: "777")).to be_present
       expect(fake_telegram.edited_messages.last).to include(message_id: menu_id, text: "🎚 Камертон — що показати?")
       expect(chat.messages.find_by!(telegram_message_id: menu_id).content).to eq("🎚 Камертон — що показати?")
+    end
+
+    it "opens the genres screen and runs the list for the genre pressed" do
+      chat.release_shares.first.release.update!(genres: [ "Jazz" ])
+
+      press("menu:to_listen:genres", update_id: 17, message_id: 5)
+
+      genres = fake_telegram.edited_messages.sole
+      expect(genres).to include(message_id: 5, text: "🎧 Шо послухати — який жанр?")
+      expect(genres[:reply_markup].inline_keyboard.first.map(&:text)).to eq([ "Jazz" ])
+
+      press(genres[:reply_markup].inline_keyboard.first.first.callback_data, update_id: 18, message_id: 5)
+
+      expect(fake_telegram.sent_messages.sole[:text]).to include("Artist — R").and include("jazz")
+      expect(fake_telegram.edited_messages.last[:text]).to eq("🎚 Камертон — що показати?")
     end
 
     it "opens Топ's sub-menu and runs the filtered ranking" do

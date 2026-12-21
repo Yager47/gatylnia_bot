@@ -1,3 +1,4 @@
+require "digest"
 require "telegram/bot"
 
 module Camerton
@@ -9,10 +10,10 @@ module Camerton
   #
   # "Шо послухати" and "Шо переслухати" instead turn the menu message into
   # their sub-menu: Усе, Пісні, Альбоми, which run the list and turn the
-  # menu back; Жанри / Артисти, which fills the presser's input with "@bot
-  # шо послухати " to finish with a genre or artist (Telegram's
-  # switch_inline_query_current_chat: no press reaches the bot, so the menu
-  # stays on the sub-menu); and « Назад. "Топ" and "Дно" open one too: Усе,
+  # menu back; 🎸 Жанри, a screen with the chat's Discogs genres (Genres),
+  # the most releases first, each running the list for that genre; and
+  # « Назад. Styles and artists are typed ("шо послухати coltrane"). "Топ"
+  # and "Дно" open one too: Усе,
   # Пісні, Альбоми, За тиждень, За місяць, За рік (one filter per press; a
   # mix like "топ альбоми за рік" is still typed). It's one message, so
   # everyone sees the screen whoever pressed last left it on.
@@ -65,22 +66,30 @@ module Camerton
       "bottom" => KIND_FILTERS.merge(PERIOD_FILTERS)
     }.freeze
     SUBMENUS = FILTERS.keys.freeze
-    # The sub-menus with a 🔎 Жанри / Артисти button.
-    SEARCHABLE = %w[to_listen relisten].freeze
+    # The sub-menus with a 🎸 Жанри screen, and its name's suffix.
+    WITH_GENRES = %w[to_listen relisten].freeze
+    GENRES = ":genres".freeze
+    # A genre button's filter: "g" and the first hex digits of the genre's
+    # SHA-1, as a genre can be longer than the callback data's 64 bytes
+    # allow, and looked up among the chat's genres when pressed, so a new
+    # genre can't shift which one a button means.
+    GENRE_FILTER = /\Ag(\h{8})\z/
 
     module_function
 
-    # The main menu, or a sub-menu (SUBMENUS), as a Response::Html.
-    def screen(name = MAIN)
+    # The main menu, a sub-menu (SUBMENUS), or a sub-menu's genres
+    # ("to_listen:genres", which needs the chat), as a Response::Html.
+    def screen(name = MAIN, chat: nil)
       return main if name == MAIN
+      return genres_screen(name.delete_suffix(GENRES), chat) if name.end_with?(GENRES)
 
-      label, command = BUTTONS.fetch(name)
+      label = BUTTONS.fetch(name).first
       filters = FILTERS.fetch(name)
       rows = [
         [ filter_button(name, "all") ],
         KIND_FILTERS.keys.excluding("all").map { |key| filter_button(name, key) },
         PERIOD_FILTERS.keys.select { |key| filters.key?(key) }.map { |key| filter_button(name, key) },
-        (search_button(command) if SEARCHABLE.include?(name)),
+        ([ button("🎸 Жанри", "#{name}:genres") ] if WITH_GENRES.include?(name)),
         [ button("« Назад", MAIN) ]
       ].compact.reject(&:empty?)
       html("#{label} — які саме?", rows)
@@ -91,8 +100,8 @@ module Camerton
     end
 
     # What a pressed button's callback data asks for, or nil when it isn't
-    # a menu button.
-    def press(data)
+    # a menu button (or a genre the chat no longer has).
+    def press(data, chat: nil)
       match = CALLBACK_DATA.match(data.to_s)
       return unless match
 
@@ -101,6 +110,11 @@ module Camerton
         Press.new(command: nil, screen: MAIN)
       elsif SUBMENUS.include?(key) && filter.nil?
         Press.new(command: nil, screen: key)
+      elsif WITH_GENRES.include?(key) && filter == "genres"
+        Press.new(command: nil, screen: "#{key}#{GENRES}")
+      elsif WITH_GENRES.include?(key) && (genre_match = GENRE_FILTER.match(filter))
+        genre = chat && genre_names(chat).find { |name| genre_hash(name) == genre_match[1] }
+        Press.new(command: "#{BUTTONS[key].last} #{genre.downcase}", screen: MAIN) if genre
       elsif SUBMENUS.include?(key) && FILTERS[key].key?(filter)
         Press.new(command: [ BUTTONS[key].last, FILTERS[key][filter].last ].compact.join(" "), screen: MAIN)
       elsif BUTTONS.key?(key) && filter.nil?
@@ -116,8 +130,21 @@ module Camerton
       button(FILTERS.fetch(name).fetch(key).first, "#{name}:#{key}")
     end
 
-    def search_button(command)
-      [ Telegram::Bot::Types::InlineKeyboardButton.new(text: "🔎 Жанри / Артисти", switch_inline_query_current_chat: "#{command} ") ]
+    def genres_screen(name, chat)
+      label = BUTTONS.fetch(name).first
+      genres = chat ? genre_names(chat) : []
+      rows = genres.map { |genre| button(genre, "#{name}:g#{genre_hash(genre)}") }.each_slice(2).to_a
+      rows << [ button("« Назад", name) ]
+      text = genres.any? ? "#{label} — який жанр?" : "#{label}: ще нема релізів із жанром з Discogs."
+      html(text, rows)
+    end
+
+    def genre_names(chat)
+      Genres.new(chat: chat).genre_names
+    end
+
+    def genre_hash(genre)
+      Digest::SHA1.hexdigest(genre)[0, 8]
     end
 
     def button(label, data)

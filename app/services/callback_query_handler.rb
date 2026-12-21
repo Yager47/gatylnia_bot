@@ -25,7 +25,7 @@ class CallbackQueryHandler
     chat = Chat.find_by(telegram_id: message.dig(:chat, :id).to_s)
     return false unless chat&.camerton_enabled? && message[:message_id]
 
-    press = Camerton::Menu.press(@query[:data])
+    press = Camerton::Menu.press(@query[:data], chat: chat)
     return menu(chat, press) if press
 
     release_press = Camerton::ReleaseMenu.press(@query[:data])
@@ -44,7 +44,7 @@ class CallbackQueryHandler
 
   def menu(chat, press)
     run(chat, press.command) if press.command
-    edit(chat, Camerton::Menu.screen(press.screen)) if press.screen
+    edit(chat, Camerton::Menu.screen(press.screen, chat: chat)) if press.screen
     true
   end
 

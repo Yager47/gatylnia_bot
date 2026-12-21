@@ -21,6 +21,11 @@ module Camerton
       [ "🎸 Жанри наших релізів:", "", *lines(genres), *without_genre, *styles_section ].join("\n")
     end
 
+    # The genres alone, the most releases first (Menu's 🎸 Жанри buttons).
+    def genre_names
+      counts(GENRE_TAGS).map(&:first)
+    end
+
     private
 
     # [[tag, releases count]], the most releases first, then by name.
