@@ -35,6 +35,17 @@ RSpec.describe Camerton::Menu do
     expect(buttons(described_class.screen("relisten"))[2]).to eq([ [ "🔎 Жанри / Артисти", "inline: що переслухати " ] ])
   end
 
+  it "has a sub-menu for Топ and Дно: everything, songs, albums, a period, back" do
+    expect(described_class.screen("top").text).to eq("🏆 Топ — які саме?")
+    expect(buttons(described_class.screen("top"))).to eq([
+      [ [ "Усе", "menu:top:all" ] ],
+      [ [ "🎵 Пісні", "menu:top:song" ], [ "💿 Альбоми", "menu:top:album" ] ],
+      [ [ "За тиждень", "menu:top:week" ], [ "За місяць", "menu:top:month" ], [ "За рік", "menu:top:year" ] ],
+      [ [ "« Назад", "menu:main" ] ]
+    ])
+    expect(buttons(described_class.screen("bottom")).flatten(1).map(&:last)).to include("menu:bottom:year")
+  end
+
   it "fits every button's callback data in Telegram's 64 bytes" do
     screens = [ described_class::MAIN, *described_class::SUBMENUS ].map { |name| described_class.screen(name) }
     data = screens.flat_map { |html| html.markup.inline_keyboard.flatten.filter_map(&:callback_data) }
@@ -43,7 +54,7 @@ RSpec.describe Camerton::Menu do
   end
 
   it "runs a plain button's command, leaving the menu as it is" do
-    expect(described_class.press("menu:top")).to eq(described_class::Press.new(command: "топ", screen: nil))
+    expect(described_class.press("menu:stats")).to eq(described_class::Press.new(command: "статистика", screen: nil))
   end
 
   it "opens a sub-menu for the lists and goes back to the main menu" do
@@ -56,11 +67,14 @@ RSpec.describe Camerton::Menu do
     expect(described_class.press("menu:to_listen:all")).to eq(described_class::Press.new(command: "що послухати", screen: "main"))
     expect(described_class.press("menu:to_listen:song").command).to eq("що послухати пісні")
     expect(described_class.press("menu:relisten:album")).to eq(described_class::Press.new(command: "що переслухати альбоми", screen: "main"))
+    expect(described_class.press("menu:top:album")).to eq(described_class::Press.new(command: "топ альбоми", screen: "main"))
+    expect(described_class.press("menu:bottom:month")).to eq(described_class::Press.new(command: "дно за місяць", screen: "main"))
+    expect(described_class.press("menu:top")).to eq(described_class::Press.new(command: nil, screen: "top"))
   end
 
   it "maps every press to a command the bot answers" do
     commands = (described_class::BUTTONS.keys - described_class::SUBMENUS).map { |key| described_class.press("menu:#{key}").command } +
-      described_class::SUBMENUS.product(described_class::FILTERS.keys).map { |key, filter| described_class.press("menu:#{key}:#{filter}").command }
+      described_class::FILTERS.flat_map { |key, filters| filters.keys.map { |filter| described_class.press("menu:#{key}:#{filter}").command } }
 
     commands.each { |command| expect(answers?(command)).to be(true), command }
   end
@@ -77,7 +91,7 @@ RSpec.describe Camerton::Menu do
   end
 
   it "knows nothing of other callback data" do
-    [ "menu:nope", "menu:top:song", "menu:to_listen:nope", "menu:main:all", "pl:1:2", nil ].each do |data|
+    [ "menu:nope", "menu:stats:song", "menu:to_listen:week", "menu:top:nope", "menu:main:all", "pl:1:2", nil ].each do |data|
       expect(described_class.press(data)).to be_nil, data.inspect
     end
   end

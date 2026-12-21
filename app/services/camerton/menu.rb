@@ -12,8 +12,10 @@ module Camerton
   # menu back; Жанри / Артисти, which fills the presser's input with "@bot
   # шо послухати " to finish with a genre or artist (Telegram's
   # switch_inline_query_current_chat: no press reaches the bot, so the menu
-  # stays on the sub-menu); and « Назад. It's one message, so everyone sees
-  # the screen whoever pressed last left it on.
+  # stays on the sub-menu); and « Назад. "Топ" and "Дно" open one too: Усе,
+  # Пісні, Альбоми, За тиждень, За місяць, За рік (one filter per press; a
+  # mix like "топ альбоми за рік" is still typed). It's one message, so
+  # everyone sees the screen whoever pressed last left it on.
   module Menu
     # What a press does: run `command` (after "@bot"), if any, then show
     # `screen` on the menu message, if any.
@@ -42,14 +44,29 @@ module Camerton
       "help" => [ "🆘 Рятуй", "рятуй" ]
     }.freeze
 
-    # The main-menu keys that open a sub-menu instead of running at once.
-    SUBMENUS = %w[to_listen relisten].freeze
     # Sub-menu filter key => [button label, words after the command].
-    FILTERS = {
+    KIND_FILTERS = {
       "all" => [ "Усе", nil ],
       "song" => [ "🎵 Пісні", "пісні" ],
       "album" => [ "💿 Альбоми", "альбоми" ]
     }.freeze
+    PERIOD_FILTERS = {
+      "week" => [ "За тиждень", "за тиждень" ],
+      "month" => [ "За місяць", "за місяць" ],
+      "year" => [ "За рік", "за рік" ]
+    }.freeze
+
+    # The main-menu keys that open a sub-menu instead of running at once,
+    # with that sub-menu's filters.
+    FILTERS = {
+      "to_listen" => KIND_FILTERS,
+      "relisten" => KIND_FILTERS,
+      "top" => KIND_FILTERS.merge(PERIOD_FILTERS),
+      "bottom" => KIND_FILTERS.merge(PERIOD_FILTERS)
+    }.freeze
+    SUBMENUS = FILTERS.keys.freeze
+    # The sub-menus with a 🔎 Жанри / Артисти button.
+    SEARCHABLE = %w[to_listen relisten].freeze
 
     module_function
 
@@ -58,12 +75,14 @@ module Camerton
       return main if name == MAIN
 
       label, command = BUTTONS.fetch(name)
+      filters = FILTERS.fetch(name)
       rows = [
-        [ button(FILTERS["all"].first, "#{name}:all") ],
-        FILTERS.except("all").map { |key, (filter_label, _)| button(filter_label, "#{name}:#{key}") },
-        [ Telegram::Bot::Types::InlineKeyboardButton.new(text: "🔎 Жанри / Артисти", switch_inline_query_current_chat: "#{command} ") ],
+        [ filter_button(name, "all") ],
+        KIND_FILTERS.keys.excluding("all").map { |key| filter_button(name, key) },
+        PERIOD_FILTERS.keys.select { |key| filters.key?(key) }.map { |key| filter_button(name, key) },
+        (search_button(command) if SEARCHABLE.include?(name)),
         [ button("« Назад", MAIN) ]
-      ]
+      ].compact.reject(&:empty?)
       html("#{label} — які саме?", rows)
     end
 
@@ -82,8 +101,8 @@ module Camerton
         Press.new(command: nil, screen: MAIN)
       elsif SUBMENUS.include?(key) && filter.nil?
         Press.new(command: nil, screen: key)
-      elsif SUBMENUS.include?(key) && FILTERS.key?(filter)
-        Press.new(command: [ BUTTONS[key].last, FILTERS[filter].last ].compact.join(" "), screen: MAIN)
+      elsif SUBMENUS.include?(key) && FILTERS[key].key?(filter)
+        Press.new(command: [ BUTTONS[key].last, FILTERS[key][filter].last ].compact.join(" "), screen: MAIN)
       elsif BUTTONS.key?(key) && filter.nil?
         Press.new(command: BUTTONS[key].last, screen: nil)
       end
@@ -91,6 +110,14 @@ module Camerton
 
     def main
       html(TEXT, BUTTONS.map { |key, (label, _)| button(label, key) }.each_slice(2).to_a)
+    end
+
+    def filter_button(name, key)
+      button(FILTERS.fetch(name).fetch(key).first, "#{name}:#{key}")
+    end
+
+    def search_button(command)
+      [ Telegram::Bot::Types::InlineKeyboardButton.new(text: "🔎 Жанри / Артисти", switch_inline_query_current_chat: "#{command} ") ]
     end
 
     def button(label, data)
