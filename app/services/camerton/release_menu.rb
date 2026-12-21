@@ -7,42 +7,75 @@ module Camerton
   # someone is replying, so the reply opens them instead.
   #
   # Each button carries the share's id and runs for whoever pressed, posting
-  # the answer as a new message: Оцінки (the release card), Оцінки артиста
-  # and Мої оцінки артиста ("[мої] оцінки <artist>", left out while the
-  # release has no artist), and Пропусти (ReleaseSkipper, for the presser).
+  # the answer as a new message: Оцінки (the release card) and Пропусти
+  # (ReleaseSkipper, for the presser). 🎤 Артист (left out while the release
+  # has no artist) turns the menu into the artist's screen: Усе, Пісні,
+  # Альбоми, and the same for the presser's own scores ("[мої] оцінки
+  # [альбоми|пісні] <artist>"); a pick turns the menu back, like Menu's
+  # sub-menus.
   module ReleaseMenu
+    MAIN = "main".freeze
+    ARTIST = "artist".freeze
     CALLBACK_DATA = /\Arel:(\d+):(\w+)\z/
 
-    # Action => button label, in rows of two.
-    BUTTONS = {
+    # Main screen action => button label.
+    ACTIONS = {
       "card" => "📊 Оцінки",
-      "skip" => "⏭ Пропусти",
-      "artist" => "🎤 Оцінки артиста",
-      "my_artist" => "🙋 Мої оцінки артиста"
+      "skip" => "⏭ Пропусти"
     }.freeze
-    ARTIST_ACTIONS = %w[artist my_artist].freeze
 
-    Press = Data.define(:share_id, :action)
+    # Artist screen action => [button label, kind ("song"/"album", nil for
+    # both), only the presser's scores].
+    ARTIST_ACTIONS = {
+      "a_all" => [ "Усе", nil, false ],
+      "a_song" => [ "🎵 Пісні", "song", false ],
+      "a_album" => [ "💿 Альбоми", "album", false ],
+      "m_all" => [ "🙋 Мої: усе", nil, true ],
+      "m_song" => [ "🙋 Мої пісні", "song", true ],
+      "m_album" => [ "🙋 Мої альбоми", "album", true ]
+    }.freeze
+
+    # What a press does: answer `action`, if any, then show `screen` on the
+    # menu message, if any.
+    Press = Data.define(:share_id, :action, :screen)
 
     module_function
 
-    # A Response::Html: the release, linked to its share, and the buttons.
     def message(share)
-      actions = BUTTONS.keys
-      actions -= ARTIST_ACTIONS if share.release.artist.blank?
-      rows = actions.map { |action| button(share, action) }.each_slice(2).to_a
+      screen(share, MAIN)
+    end
 
-      Response::Html.new(
-        text: "#{Formatting.release_link(share, share.chat)} — що показати?",
-        markup: Telegram::Bot::Types::InlineKeyboardMarkup.new(inline_keyboard: rows)
-      )
+    # The main screen or the artist's (the main one while the release has
+    # no artist), as a Response::Html.
+    def screen(share, name)
+      link = Formatting.release_link(share, share.chat)
+      artist = share.release.artist
+      return main(share, link) if name == MAIN || artist.blank?
+
+      rows = [
+        [ button(share, "a_all") ],
+        [ button(share, "a_song"), button(share, "a_album") ],
+        [ button(share, "m_all") ],
+        [ button(share, "m_song"), button(share, "m_album") ],
+        [ button(share, MAIN, "« Назад") ]
+      ]
+      html("#{link}\n🎤 #{ERB::Util.html_escape(artist)} — чиї оцінки?", rows)
     end
 
     # What a pressed button's callback data asks for, or nil when it isn't a
     # release menu button.
     def press(data)
       match = CALLBACK_DATA.match(data.to_s)
-      Press.new(share_id: match[1].to_i, action: match[2]) if match && BUTTONS.key?(match[2])
+      return unless match
+
+      share_id, key = match[1].to_i, match[2]
+      if ACTIONS.key?(key)
+        Press.new(share_id: share_id, action: key, screen: nil)
+      elsif ARTIST_ACTIONS.key?(key)
+        Press.new(share_id: share_id, action: key, screen: MAIN)
+      elsif [ MAIN, ARTIST ].include?(key)
+        Press.new(share_id: share_id, action: nil, screen: key)
+      end
     end
 
     # The answer to `action` on `share` for `user` (a Response outcome).
@@ -51,16 +84,27 @@ module Camerton
       case action
       when "card" then ReleaseCard.new(share).text
       when "skip" then ReleaseSkipper.new(chat: chat, user: user, share: share).call
-      when *ARTIST_ACTIONS
+      when *ARTIST_ACTIONS.keys
         artist = share.release.artist
         return "У #{Formatting.release(share.release)} нема артиста." if artist.blank?
 
-        ArtistScores.new(chat: chat, artist: artist, user: (user if action == "my_artist")).response
+        _, kind, mine = ARTIST_ACTIONS.fetch(action)
+        ArtistScores.new(chat: chat, artist: artist, kind: kind, user: (user if mine)).response
       end
     end
 
-    def button(share, action)
-      Telegram::Bot::Types::InlineKeyboardButton.new(text: BUTTONS.fetch(action), callback_data: "rel:#{share.id}:#{action}")
+    def main(share, link)
+      rows = [ ACTIONS.keys.map { |action| button(share, action) } ]
+      rows << [ button(share, ARTIST, "🎤 Артист") ] if share.release.artist.present?
+      html("#{link} — що показати?", rows)
+    end
+
+    def button(share, key, label = ACTIONS[key] || ARTIST_ACTIONS.fetch(key).first)
+      Telegram::Bot::Types::InlineKeyboardButton.new(text: label, callback_data: "rel:#{share.id}:#{key}")
+    end
+
+    def html(text, rows)
+      Response::Html.new(text: text, markup: Telegram::Bot::Types::InlineKeyboardMarkup.new(inline_keyboard: rows))
     end
   end
 end

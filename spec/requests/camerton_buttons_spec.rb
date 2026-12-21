@@ -166,6 +166,17 @@ RSpec.describe "Camerton buttons: menu and list pages", type: :request do
       expect(chat.messages.find_by!(telegram_message_id: menu_id).content).to eq("🎚 Камертон — що показати?")
     end
 
+    it "opens Топ's sub-menu and runs the filtered ranking" do
+      press("menu:top", update_id: 15, message_id: 5)
+
+      expect(fake_telegram.edited_messages.sole).to include(message_id: 5, text: "🏆 Топ — які саме?")
+
+      press("menu:top:week", update_id: 16, message_id: 5)
+
+      expect(fake_telegram.sent_messages.sole[:text]).to include("поточний тиждень")
+      expect(fake_telegram.edited_messages.last[:text]).to eq("🎚 Камертон — що показати?")
+    end
+
     it "runs a plain button without touching the menu" do
       press("menu:stats", update_id: 14, message_id: 5)
 
@@ -203,6 +214,22 @@ RSpec.describe "Camerton buttons: menu and list pages", type: :request do
         expect(ReleaseSkip.sole.user.telegram_id).to eq("777")
         expect(fake_telegram.sent_messages.size).to eq(3)
         expect(fake_telegram.edited_messages).to be_empty
+      end
+
+      it "opens the artist's screen on the menu, runs a pick as a new message and turns the menu back" do
+        create(:review, chat: chat, release: release, user: create(:user, chats: [ chat ]), score: 8)
+
+        press("rel:#{share.id}:artist", update_id: 44, message_id: 5)
+
+        screen = fake_telegram.edited_messages.sole
+        expect(fake_telegram.sent_messages).to be_empty
+        expect(screen).to include(message_id: 5, parse_mode: "HTML")
+        expect(screen[:text]).to end_with("🎤 Queen — чиї оцінки?")
+
+        press("rel:#{share.id}:a_song", update_id: 45, message_id: 5)
+
+        expect(fake_telegram.sent_messages.sole[:text]).to start_with("🎤 Оцінки «Queen»: 1 пісня, середня 8")
+        expect(fake_telegram.edited_messages.last[:text]).to end_with("— що показати?")
       end
 
       it "ignores a press on another chat's share" do

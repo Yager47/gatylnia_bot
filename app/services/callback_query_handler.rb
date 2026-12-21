@@ -4,7 +4,8 @@ require "telegram/bot"
 # chat (a callback query), in a chat with Camerton on. A Camerton::Menu
 # button runs its command for the presser and posts the answer as a new
 # message, and may switch the menu message to another screen. A release
-# menu button (Camerton::ReleaseMenu) does the same for its share. A list page
+# menu button (Camerton::ReleaseMenu) does the same for its share, the
+# share only of the chat pressed in. A list page
 # button (Camerton::ListPages) edits the message to the page pressed, and
 # its chat history row follows, when the presser is who asked for the list.
 # A "вгадай альбом" button (Camerton::GuessAlbum) counts only for the
@@ -58,7 +59,8 @@ class CallbackQueryHandler
     share = chat.release_shares.find_by(id: press.share_id)
     return false unless share
 
-    deliver(chat, Camerton::ReleaseMenu.answer(share: share, action: press.action, user: member(chat)))
+    deliver(chat, Camerton::ReleaseMenu.answer(share: share, action: press.action, user: member(chat))) if press.action
+    edit(chat, Camerton::ReleaseMenu.screen(share, press.screen)) if press.screen
     true
   end
 
