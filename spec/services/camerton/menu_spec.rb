@@ -5,7 +5,7 @@ RSpec.describe Camerton::Menu do
   let(:user) { create(:user, chats: [ chat ]) }
 
   def buttons(html)
-    html.markup.inline_keyboard.map { |row| row.map { |button| [ button.text, button.callback_data || "inline: #{button.switch_inline_query_current_chat}" ] } }
+    html.markup.inline_keyboard.map { |row| row.map { |button| [ button.text, button.callback_data ] } }
   end
 
   def answers?(command)
@@ -24,15 +24,74 @@ RSpec.describe Camerton::Menu do
     expect(rows.last.map(&:first)).to eq([ "🆘 Рятуй" ])
   end
 
-  it "has a sub-menu for each list: everything, songs, albums, a prefilled search, back" do
+  it "has a sub-menu for each list: everything, songs, albums, genres, back" do
     expect(described_class.screen("to_listen").text).to eq("🎧 Шо послухати — які саме?")
     expect(buttons(described_class.screen("to_listen"))).to eq([
       [ [ "Усе", "menu:to_listen:all" ] ],
       [ [ "🎵 Пісні", "menu:to_listen:song" ], [ "💿 Альбоми", "menu:to_listen:album" ] ],
-      [ [ "🔎 Жанри / Артисти", "inline: що послухати " ] ],
+      [ [ "🎸 Жанри", "menu:to_listen:genres" ] ],
       [ [ "« Назад", "menu:main" ] ]
     ])
-    expect(buttons(described_class.screen("relisten"))[2]).to eq([ [ "🔎 Жанри / Артисти", "inline: що переслухати " ] ])
+    expect(buttons(described_class.screen("relisten"))[2]).to eq([ [ "🎸 Жанри", "menu:relisten:genres" ] ])
+  end
+
+  describe "genres" do
+    def share(genres)
+      create(:release_share, chat: chat, release: create(:release, :resolved, genres: genres))
+    end
+
+    def hash(genre)
+      Digest::SHA1.hexdigest(genre)[0, 8]
+    end
+
+    it "shows the chat's genres, the most releases first, two to a row, and back to the sub-menu" do
+      share([ "Rock" ])
+      share([ "Rock", "Folk, World, & Country" ])
+      share([ "Jazz" ])
+      create(:release_share, release: create(:release, :resolved, genres: [ "Classical" ]))
+
+      screen = described_class.screen("to_listen:genres", chat: chat)
+
+      expect(screen.text).to eq("🎧 Шо послухати — який жанр?")
+      expect(buttons(screen)).to eq([
+        [ [ "Rock", "menu:to_listen:g#{hash('Rock')}" ], [ "Folk, World, & Country", "menu:to_listen:g#{hash('Folk, World, & Country')}" ] ],
+        [ [ "Jazz", "menu:to_listen:g#{hash('Jazz')}" ] ],
+        [ [ "« Назад", "menu:to_listen" ] ]
+      ])
+    end
+
+    it "says so when no release has a genre yet" do
+      screen = described_class.screen("relisten:genres", chat: chat)
+
+      expect(screen.text).to eq("🔁 Шо переслухати: ще нема релізів із жанром з Discogs.")
+      expect(buttons(screen)).to eq([ [ [ "« Назад", "menu:relisten" ] ] ])
+    end
+
+    it "opens the genres screen and runs the list for the genre pressed, which the bot answers" do
+      share([ "Folk, World, & Country" ])
+
+      expect(described_class.press("menu:to_listen:genres")).to eq(described_class::Press.new(command: nil, screen: "to_listen:genres"))
+      press = described_class.press("menu:relisten:g#{hash('Folk, World, & Country')}", chat: chat)
+      expect(press).to eq(described_class::Press.new(command: "що переслухати folk, world, & country", screen: "main"))
+      expect(answers?(press.command)).to be(true)
+    end
+
+    it "knows no genre the chat doesn't have, nor genres for Топ" do
+      share([ "Rock" ])
+
+      expect(described_class.press("menu:to_listen:g#{hash('Jazz')}", chat: chat)).to be_nil
+      expect(described_class.press("menu:to_listen:g#{hash('Rock')}")).to be_nil
+      expect(described_class.press("menu:top:genres")).to be_nil
+      expect(described_class.press("menu:top:g#{hash('Rock')}", chat: chat)).to be_nil
+    end
+
+    it "fits the callback data in Telegram's 64 bytes" do
+      share([ "Folk, World, & Country", "Brass & Military", "Stage & Screen" ])
+
+      data = described_class.screen("to_listen:genres", chat: chat).markup.inline_keyboard.flatten.map(&:callback_data)
+
+      expect(data.map(&:bytesize).max).to be <= 64
+    end
   end
 
   it "has a sub-menu for Топ and Дно: everything, songs, albums, a period, back" do
@@ -79,7 +138,7 @@ RSpec.describe Camerton::Menu do
     commands.each { |command| expect(answers?(command)).to be(true), command }
   end
 
-  it "answers the prefilled search once a genre or artist is typed after it" do
+  it "answers a typed genre or artist, which has no button" do
     expect(answers?("що послухати jazz")).to be(true)
     expect(answers?("що переслухати coltrane")).to be(true)
   end
