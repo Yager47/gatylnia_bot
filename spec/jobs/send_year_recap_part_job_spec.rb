@@ -87,4 +87,64 @@ RSpec.describe SendYearRecapPartJob do
       expect(described_class).to have_been_enqueued.with(delivery, 1)
     end
   end
+
+  describe "a forwarded message" do
+    let(:forward) { { "chat_id" => "-1009999999999", "message_id" => 55, "text" => "жарт <3" } }
+    let(:delivery) do
+      YearRecapDelivery.create!(chat: chat, year: 2026, parts: [ { "text" => "підпис" }, { "forward" => forward }, { "text" => "далі" } ])
+    end
+
+    def telegram_error(code)
+      response = instance_double(Faraday::Response, status: code, body: { ok: false, error_code: code, description: "no" }.to_json)
+      Telegram::Bot::Exceptions::ResponseError.new(response: response)
+    end
+
+    it "comes right after its caption" do
+      described_class.perform_now(delivery, 0)
+
+      expect(described_class).to have_been_enqueued.with(delivery, 1)
+        .at(a_value_within(1.second).of(SendYearRecapPartJob::FORWARD_GAP.from_now))
+    end
+
+    it "is forwarded from its chat, keeping its text in the history" do
+      delivery.update!(sent_count: 1)
+
+      described_class.perform_now(delivery, 1)
+
+      expect(fake_telegram.calls).to eq([ [ :forward_message, { chat_id: "-1001234567890", from_chat_id: "-1009999999999", message_id: 55 } ] ])
+      expect(chat.messages.assistant.sole).to have_attributes(content: "↪️ жарт <3", telegram_message_id: 1001)
+      expect(delivery.reload.sent_count).to eq(2)
+    end
+
+    it "is quoted as plain text when Telegram can't forward it" do
+      delivery.update!(sent_count: 1)
+      allow(fake_telegram).to receive(:forward_message).and_raise(telegram_error(400))
+
+      described_class.perform_now(delivery, 1)
+
+      expect(fake_telegram.sent_messages.sole).to include(text: "«жарт <3»")
+      expect(fake_telegram.sent_messages.sole).not_to have_key(:parse_mode)
+      expect(chat.messages.assistant.sole.content).to eq("«жарт <3»")
+      expect(delivery.reload.sent_count).to eq(2)
+    end
+
+    it "says so when there's no text to quote" do
+      forward["text"] = nil
+      delivery.update!(sent_count: 1)
+      allow(fake_telegram).to receive(:forward_message).and_raise(telegram_error(400))
+
+      described_class.perform_now(delivery, 1)
+
+      expect(fake_telegram.sent_messages.sole[:text]).to eq(SendYearRecapPartJob::GONE)
+    end
+
+    it "isn't replaced when Telegram is just refusing for now" do
+      delivery.update!(sent_count: 1)
+      allow(fake_telegram).to receive(:forward_message).and_raise(telegram_error(429))
+
+      expect { described_class.perform_now(delivery, 1) }.to raise_error(Telegram::Bot::Exceptions::ResponseError)
+      expect(delivery.reload.sent_count).to eq(1)
+      expect(fake_telegram.sent_messages).to be_empty
+    end
+  end
 end

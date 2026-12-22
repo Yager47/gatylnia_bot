@@ -49,6 +49,12 @@ class FakeTelegramClient
     SentMessage.new(message_id: @next_message_id)
   end
 
+  def forward_message(**params)
+    @calls << [ :forward_message, params ]
+    @next_message_id += 1
+    SentMessage.new(message_id: @next_message_id)
+  end
+
   def edit_message_text(**params)
     @calls << [ :edit_message_text, params ]
     @edited_messages << params

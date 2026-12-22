@@ -1,4 +1,4 @@
-# One run of the year recap in a chat (Camerton::YearRecapCommand): its
+# One run of the year recap in a chat (YearRecapCommand): its
 # messages as Telegram HTML ([{ "text" => ... }, ...]), rendered once, and
 # how many SendYearRecapPartJob has sent so far.
 class YearRecapDelivery < ApplicationRecord

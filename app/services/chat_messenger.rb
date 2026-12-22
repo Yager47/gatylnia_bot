@@ -47,6 +47,20 @@ class ChatMessenger
     retry
   end
 
+  # Forwards a message from another chat (or this one); the message (its
+  # content is what the chat history keeps of it) gets the copy's id.
+  # Telegram refuses with a 400 if the original was deleted or the chat
+  # doesn't allow forwarding.
+  def forward(message, from_chat_id:, message_id:)
+    params = { chat_id: @chat.telegram_id, from_chat_id: from_chat_id, message_id: message_id }
+    message.update!(telegram_message_id: extract_message_id(@bot.api.forward_message(**params)))
+  rescue Telegram::Bot::Exceptions::ResponseError => e
+    raise unless (migrated = migrate(e))
+
+    @chat = migrated
+    retry
+  end
+
   # Replaces the text of a message already sent (one that fit in a single
   # Telegram message) with its current content. reply_markup: its buttons
   # from now on; without it, any buttons it had are removed.

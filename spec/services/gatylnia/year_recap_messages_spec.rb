@@ -1,0 +1,201 @@
+require "rails_helper"
+
+RSpec.describe Gatylnia::YearRecapMessages do
+  subject(:texts) { parts.filter_map { |part| part["text"] } }
+
+  let(:parts) { described_class.new(chat: chat, data: data).parts }
+  let(:chat) { create(:chat) }
+  let(:band) { create(:chat, title: "Гурт & Ко", telegram_id: "-1009999999999") }
+  let(:olya) { create(:user, first_name: "Оля", last_name: nil, username: "olya") }
+  let(:petro) { create(:user, first_name: "Петро", last_name: nil, username: nil, telegram_id: "555") }
+  let(:ivan) { create(:user, first_name: "Іван", last_name: nil, username: "ivan") }
+
+  let(:empty) { JSON.parse(Gatylnia::YearRecapBuilder.new(chat: chat, year: 2026, now: Time.zone.local(2026, 12, 31, 11)).call.to_json) }
+  let(:data) { empty }
+
+  def row(user, total) = { "user_id" => user.id, "total" => total }
+
+  def section(ranking, since:, record:)
+    {
+      "since" => since, "total" => ranking.sum { |member| member["total"] }, "ranking" => ranking,
+      "top_days" => [ { "date" => "2026-06-14", "total" => 10, "people" => 3 }, { "date" => "2026-03-02", "total" => 8, "people" => 2 } ],
+      "busiest_month" => { "month" => 6, "total" => 1104 }, "busiest_weekday" => { "weekday" => 5, "total" => 190 },
+      "busiest_hour" => { "hour" => 23, "total" => 90 }, "record_day" => { "user_id" => record.id, "date" => "2026-06-14", "total" => 5 }
+    }
+  end
+
+  def message(user, total, givers:, id:, text: "жарт")
+    { "chat_id" => band.id, "telegram_message_id" => id, "user_id" => user.id, "total" => total, "givers" => givers, "text" => text }
+  end
+
+  def member(user, gatos: 300, coffee: 98, push_ups: 2, points: 24_100)
+    { "user_id" => user.id, "gatos" => gatos, "gato_record" => { "date" => "2026-03-02", "total" => 4 }, "gato_streak" => 16,
+      "coffee" => coffee, "push_ups" => push_ups, "points" => points }
+  end
+
+  let(:full) do
+    empty.merge(
+      "gatos" => section([ row(petro, 730), row(olya, 250), row(ivan, 115) ], since: "2026-01-01", record: olya),
+      "coffee" => section([ row(ivan, 21), row(olya, 2) ], since: "2026-10-12", record: ivan),
+      "push_ups" => section([ row(olya, 11) ], since: "2026-10-25", record: olya),
+      "points" => {
+        "chat_ids" => [ chat.id, band.id ],
+        "given" => section([ row(petro, 26_300) ], since: "2026-05-05", record: petro),
+        "changes" => [ row(olya, 28_400), row(petro, -50) ],
+        "spent" => [ row(ivan, 1200) ],
+        "rps" => [ { "user_id" => ivan.id, "wins" => 6, "losses" => 1 } ],
+        "top_messages" => [ message(petro, 1400, givers: 3, id: 11), message(olya, 900, givers: 1, id: 12, text: nil) ],
+        "bottom_messages" => [ message(ivan, -250, givers: 2, id: 13) ]
+      },
+      "messages_since" => "2026-05-20",
+      "titles" => [
+        { "code" => "gato_streak", "user_ids" => [ petro.id ], "value" => 16 },
+        { "code" => "talker", "user_ids" => [ olya.id, ivan.id ], "value" => 1250 }
+      ],
+      "members" => [ member(petro), member(olya), member(ivan, gatos: 1, coffee: 0, push_ups: 0) ]
+    )
+  end
+
+  it "is only an intro when nothing happened" do
+    expect(texts).to eq([ "🚽 Гатильня-2026: підсумки року. Сідайте зручніше, ви це вмієте." ])
+  end
+
+  context "with a full year" do
+    let(:data) { full }
+
+    it "keeps the order, Гатун року last" do
+      expect(texts.map { |text| text.lines.first.chomp }).to match([
+        start_with("🚽 Гатильня-2026"), start_with("💪"), start_with("☕"), start_with("💰"),
+        start_with("📈"), start_with("🥇"), start_with("📉"), start_with("🎭"), start_with("💩"),
+        start_with("🚽 <b>@olya"), start_with("🚽 <b><a"), start_with("🥁"), start_with("🏆💩")
+      ])
+    end
+
+    it "writes push-ups and coffee, saying since when" do
+      expect(texts[1]).to eq(<<~TEXT.chomp)
+        💪 <b>Віджимання</b> (з 25 жовтня)
+        Разом: 11 підходів
+
+        1. Оля: 11
+
+        Найкачковіший день: 14 червня, 10 підходів
+      TEXT
+      expect(texts[2]).to eq(<<~TEXT.chomp)
+        ☕ <b>Кава</b> (з 12 жовтня)
+        Разом: 23 кави
+
+        1. Іван: 21
+        2. Оля: 2
+
+        Найкавовіші дні:
+        1. 14 червня: 10
+        2. 2 березня: 8
+
+        Місяць: червень (1 104)
+        Улюблена година: 23:00–00:00
+        Рекорд за день: Іван, 5 кав (14 червня)
+      TEXT
+    end
+
+    it "writes the жмихкоїни of both chats" do
+      expect(texts[3]).to eq(<<~TEXT.chomp)
+        💰 <b>Жмихкоїни</b> (з 5 травня, разом із чатом «Гурт &amp; Ко»)
+        Подаровано: 26 300
+
+        Хто скільки заробив:
+        1. Оля: +28 400
+        2. Петро: -50
+
+        🎁 Найщедріше серце: Петро, 26 300 роздано
+        💸 Найбільше витрачено: Іван, 1 200
+        ✂️ Камінь-ножиці-папір: Іван, 6 перемог і 1 поразка
+
+        Найщедріші дні:
+        1. 14 червня: 10
+        2. 2 березня: 8
+
+        Місяць: червень (1 104)
+      TEXT
+    end
+
+    it "forwards the pointed messages after their captions, the strongest last" do
+      from = parts.index { |part| part["text"]&.start_with?("📈") }
+
+      expect(parts[from, 6]).to eq([
+        { "text" => "📈 <b>Топ-2 повідомлення року</b>\n\n🥈 Оля, +900 від 1 людини" },
+        { "forward" => { "chat_id" => band.telegram_id, "message_id" => 12, "text" => nil } },
+        { "text" => "🥇 Петро, +1 400 від 3 людей" },
+        { "forward" => { "chat_id" => band.telegram_id, "message_id" => 11, "text" => "жарт" } },
+        { "text" => "📉 <b>Антитоп-1</b>\n\n1. Іван, -250 від 2 людей" },
+        { "forward" => { "chat_id" => band.telegram_id, "message_id" => 13, "text" => "жарт" } }
+      ])
+    end
+
+    it "writes the titles, a tie shared" do
+      expect(texts[7]).to eq(<<~TEXT.chomp)
+        🎭 <b>Окремі відзнаки</b>
+
+        🗣 Балакун року: Оля, Іван, 1 250 повідомлень (з 20 травня)
+        🔥 Найдовша серія: Петро, 16 днів поспіль
+      TEXT
+    end
+
+    it "writes the gatos without saying who leads" do
+      expect(texts[8]).to eq(<<~TEXT.chomp)
+        💩 <b>Гатіння</b>
+        Разом: 1 095, це 3,0 на день
+
+        Найгатючіші дні:
+        1. 14 червня: 10
+        2. 2 березня: 8
+
+        Місяць: червень (1 104)
+        День тижня: пʼятниця (190)
+        Година пік: 23:00–00:00
+        Рекорд за день: Оля, 5 (14 червня)
+      TEXT
+    end
+
+    it "has a card per active member, by name, without the gato count" do
+      expect(texts[9]).to eq(<<~TEXT.chomp)
+        🚽 <b>@olya, твій 2026</b>
+        Рекорд гатінь за день: 4 (2 березня)
+        Найдовша серія: 16 днів
+        Кав: 98
+        Підходів: 2
+        Жмихкоїни: +24 100
+      TEXT
+      expect(texts.join).not_to include("@ivan, твій")
+    end
+
+    it "counts down to the winner" do
+      expect(texts.last(2)).to eq([
+        "🥁 А тепер головне. <b>Гатун року</b>\n\n3. Іван: 115\n2. Оля: 250",
+        %(🏆💩 <b>ГАТУН РОКУ 2026: <a href="tg://user?id=555">Петро</a></b>\n\n730 гатінь. Унітаз пишається тобою.)
+      ])
+    end
+
+    it "shares Гатун року on a tie" do
+      full["gatos"]["ranking"] = [ row(petro, 2), row(olya, 2), row(ivan, 1) ]
+
+      expect(texts.last(2)).to match([
+        end_with("\n\n3. Іван: 1"), a_string_including("Петро</a>, @olya").and(end_with("2 гатіння. Унітаз пишається вами."))
+      ])
+    end
+
+    it "calls members by their pseudonyms, escaped" do
+      create(:chat_user, chat: chat, user: olya, pseudonym: "<Оля>", pseudonym_key: "<оля>")
+
+      expect(texts[1]).to include("1. &lt;Оля&gt;: 11")
+    end
+
+    it "runs four queries" do
+      data
+      count = 0
+      counter = ->(*, payload) { count += 1 unless payload[:name].in?(%w[SCHEMA TRANSACTION]) }
+      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { parts }
+
+      expect(count).to eq(4)
+    end
+  end
+end

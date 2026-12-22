@@ -160,7 +160,7 @@ module Response
 
     # Every mode; not in the help (a surprise, run by one member).
     def process_year_recap
-      Camerton::YearRecapCommand.new(command: @command, chat: @chat, user: @user).call
+      YearRecapCommand.new(command: @command, chat: @chat, user: @user).call
     end
 
     # Every mode, when Camerton is on in the chat.
