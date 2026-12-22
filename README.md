@@ -36,6 +36,8 @@ posts the past week's summary: each member's change, the week's top earner
 ([`Zhmykhcoins::Bank`](app/services/zhmykhcoins/bank.rb) and
 [`Transfer`](app/services/zhmykhcoins/transfer.rb)):
 
+- The 2026 гатильня recap ends with a message announcing all this, if it's
+  posted before January 1.
 - Everyone starts over with 1000, Гатун року with 2000. Older points stay in the
   database for the stats but no longer count.
 - The chats in `ZHMYKHCOINS_BANK_CHAT_IDS` share one bank: one balance per
@@ -47,7 +49,8 @@ posts the past week's summary: each member's change, the week's top earner
 - No balance goes below zero: a take, a gift or a 4th coffee is cut down to
   what's there, and rock-paper-scissors and anecdotes are refused without enough.
 
-- Duels ([`Duels`](app/services/duels.rb)): `дуель 300` in reply to someone, or
+- Duels ([`Duels`](app/services/duels.rb)), which start earlier, as soon as the
+  recap has posted that announcement: `дуель 300` in reply to someone, or
   `@<bot> дуель @нік 300`, offers rock-paper-scissors for 300 each. The opponent
   presses Прийняти or Злякатись, both stakes are held, and each picks in secret
   with buttons; a draw means another round. The winner takes both stakes.

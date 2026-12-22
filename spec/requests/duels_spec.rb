@@ -205,6 +205,39 @@ RSpec.describe "Duels", type: :request do
     end
   end
 
+  describe "on New Year's Eve, once the recap has announced them" do
+    let(:band) { create(:chat) }
+
+    before do
+      travel_to Time.zone.local(2026, 12, 31, 23, 50)
+      allow(ENV).to receive(:[]).and_call_original
+      allow(ENV).to receive(:[]).with("ZHMYKHCOINS_BANK_CHAT_IDS").and_return("#{band.telegram_id},#{chat.telegram_id}")
+      band.year_recap_deliveries.create!(year: 2026, parts: [ { "text" => "💰", "announcement" => true } ], sent_count: 1)
+      [ olga, petro ].each { |user| create(:point, user: user, chat: chat, amount: 5000) }
+      say(olga, "дуель 5000", reply_to: petro)
+      press(petro, "yes")
+      press(olga, "rock")
+    end
+
+    it "plays for the old жмихкоїни" do
+      press(petro, "scissors")
+
+      expect(balances).to eq([ 10_000, 0 ])
+      expect(Response::Help.new(chat: chat).text).to include("дуель 300")
+    end
+
+    it "pays nothing new when it ends, or runs out, after midnight" do
+      travel_to Time.zone.local(2027, 1, 1, 0, 5)
+      press(petro, "scissors")
+      expect(Duel.sole).to be_finished
+      expect(balances).to eq([ 1000, 1000 ])
+
+      Duel.sole.update!(status: :playing, winner: nil, expires_at: 1.minute.ago)
+      ExpireDuelJob.perform_now(Duel.sole)
+      expect(balances).to eq([ 1000, 1000 ])
+    end
+  end
+
   it "is in the help from the new year" do
     expect(Response::Help.new(chat: chat).text).to include("дуель 300")
     travel_to Time.zone.local(2026, 12, 31)

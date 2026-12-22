@@ -31,7 +31,22 @@ module Duels
     private
 
     def give(player, amount, what)
-      player.points.create!(chat: @duel.chat, amount: amount, reason: "Дуель №#{@duel.id}: #{what}")
+      player.points.create!(chat: @duel.chat, amount: amount, reason: reason(what), created_at: paid_at)
+    end
+
+    def reason(what)
+      "Дуель №#{@duel.id}: #{what}"
+    end
+
+    # Old жмихкоїни stay old: stakes held before NEW_RULES_FROM are paid out
+    # as of then, or a duel over New Year's midnight would turn them into
+    # new ones.
+    def paid_at
+      now = Time.current
+      return now unless Zhmykhcoins.new_rules?
+
+      held_at = Point.where(chat: @duel.chat, user: @duel.challenger, reason: reason("ставка")).minimum(:created_at)
+      held_at && held_at < Zhmykhcoins::NEW_RULES_FROM ? Zhmykhcoins::NEW_RULES_FROM - 1.second : now
     end
   end
 end

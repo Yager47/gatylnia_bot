@@ -10,6 +10,9 @@ RSpec.describe Gatylnia::YearRecapMessages do
   let(:petro) { create(:user, first_name: "Петро", last_name: nil, username: nil, telegram_id: "555") }
   let(:ivan) { create(:user, first_name: "Іван", last_name: nil, username: "ivan") }
 
+  # The жмихкоїни news has a spec of its own below, whatever today's date.
+  before { allow(Zhmykhcoins::Announcement).to receive(:due?).and_return(false) }
+
   let(:empty) { JSON.parse(Gatylnia::YearRecapBuilder.new(chat: chat, year: 2026, now: Time.zone.local(2026, 12, 31, 11)).call.to_json) }
   let(:data) { empty }
 
@@ -201,6 +204,13 @@ RSpec.describe Gatylnia::YearRecapMessages do
 
       expect(texts.last).to include("Петро</a>, Оля (@olya)</b>", "Унітаз пишається вами.")
       expect(parts.last(2).map { |part| part.dig("card", "winner") }).to eq([ true, true ])
+    end
+
+    it "ends with the жмихкоїни news while it's due, after the winner's card" do
+      allow(Zhmykhcoins::Announcement).to receive(:due?).with(2026).and_return(true)
+
+      expect(parts[-2]).to include("card" => include("winner" => true))
+      expect(parts.last["text"]).to start_with("💰 <b>І ще одне").and include("а Гатун року, Петро, з <b>2000</b>")
     end
 
     it "calls members by their pseudonyms, escaped" do
