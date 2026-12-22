@@ -3,7 +3,7 @@ require "telegram/bot"
 
 module Camerton
   # The Camerton menu: "/menu" or a bare "@bot" in a chat with Camerton on
-  # posts a message with a button for each command that takes no arguments.
+  # (see BotMenu for one in default mode) posts a message with a button for each command that takes no arguments.
   # A press (CallbackQueryHandler) runs that command through
   # Response::BotCommand for whoever pressed, as if they had typed "@bot
   # <command>", and posts the answer as a new message. Anyone may press.
@@ -79,7 +79,7 @@ module Camerton
     # The main menu, a sub-menu (SUBMENUS), or a sub-menu's genres
     # ("to_listen:genres", which needs the chat), as a Response::Html.
     def screen(name = MAIN, chat: nil)
-      return main if name == MAIN
+      return main(chat) if name == MAIN
       return genres_screen(name.delete_suffix(GENRES), chat) if name.end_with?(GENRES)
 
       label = BUTTONS.fetch(name).first
@@ -94,8 +94,8 @@ module Camerton
       html("#{label} — які саме?", rows)
     end
 
-    def message
-      screen(MAIN)
+    def message(chat: nil)
+      screen(MAIN, chat: chat)
     end
 
     # What a pressed button's callback data asks for, or nil when it isn't
@@ -121,8 +121,10 @@ module Camerton
       end
     end
 
-    def main
-      html(TEXT, BUTTONS.map { |key, (label, _)| button(label, key) }.each_slice(2).to_a)
+    # With the chat, also the way to the rest of its menu (BotMenu).
+    def main(chat)
+      rows = BUTTONS.map { |key, (label, _)| button(label, key) }.each_slice(2).to_a
+      html(TEXT, rows + (chat ? BotMenu.rows_under_camerton(chat) : []))
     end
 
     def filter_button(name, key)

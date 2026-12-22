@@ -180,8 +180,8 @@ RSpec.describe Response::BotCommand, :old_coin_rules do
       expect(chat.reload).to be_default
     end
 
-    it "ignores a bare mention" do
-      expect(reply_to("@test_bot")).to be_nil
+    it "changes nothing on a bare mention" do
+      expect { reply_to("@test_bot") }.not_to change { chat.reload.mode }
     end
   end
 
@@ -389,17 +389,24 @@ RSpec.describe Response::BotCommand, :old_coin_rules do
       described_class.new(user: user, chat: chat, text: text).call
     end
 
-    it "opens the Camerton menu for /menu, /menu@bot or a bare mention, with Camerton on" do
-      chat.update!(camerton_enabled: true)
-
+    it "opens the chat's menu for /menu, /menu@bot or a bare mention" do
       [ "@test_bot", " @test_bot ", "/menu", "/menu@test_bot" ].each do |text|
-        expect(command(text)).to eq(Camerton::Menu.message), text
+        expect(command(text)).to eq(BotMenu.start(chat)), text
       end
     end
 
-    it "leaves a bare mention to the other responders and explains /menu with Camerton off" do
+    it "leaves a bare mention in reply to a message to the AI, with Camerton off" do
+      reply = { message_id: 999, text: "привіт" }
+
+      expect(described_class.new(user: user, chat: chat, text: "@test_bot", reply_to_message: reply).call).to be_nil
+      expect(described_class.new(user: user, chat: chat, text: "/menu", reply_to_message: reply).call).to eq(BotMenu.start(chat))
+    end
+
+    it "has no menu in quiet mode without Camerton" do
+      chat.update!(mode: :quiet)
+
       expect(command("@test_bot")).to be_nil
-      expect(command("/menu")).to eq("Меню є лише в Камертоні, а він тут вимкнений.")
+      expect(command("/menu")).to eq("У тихому режимі меню нема.")
     end
 
     it "opens the release menu instead in reply to a shared release or its announcement" do
@@ -419,14 +426,14 @@ RSpec.describe Response::BotCommand, :old_coin_rules do
 
       menu = described_class.new(user: user, chat: chat, text: "/menu", reply_to_message: { message_id: 999, text: "привіт" }).call
 
-      expect(menu).to eq(Camerton::Menu.message)
+      expect(menu).to eq(BotMenu.start(chat))
     end
 
     it "isn't opened by another bot's /menu or a mention with text" do
       chat.update!(camerton_enabled: true)
 
       expect(command("/menu@other_bot")).to be_nil
-      expect(command("@test_bot топ")).not_to eq(Camerton::Menu.message)
+      expect(command("@test_bot топ")).not_to eq(BotMenu.start(chat))
     end
   end
 end

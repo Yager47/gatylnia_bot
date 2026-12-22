@@ -9,21 +9,28 @@ module Removals
       @chat = chat
     end
 
-    # Text or video note alike. Push-ups can't be undone, on purpose.
-    def coffee
-      last_coffee = @chat.activities.coffee.where(user: @user).order(:occurred_at, :id).last
-      return "Ти ще тут не пив каву" unless last_coffee
+    def last_coffee
+      @chat.activities.coffee.where(user: @user).order(:occurred_at, :id).last
+    end
 
-      last_coffee.destroy!
+    def last_gato
+      @user.entries.where(chat: @chat).order(:created_at, :id).last
+    end
+
+    # Text or video note alike. Push-ups can't be undone, on purpose.
+    # record: which one, the author's own (Gatylnia::RemovalPrompt).
+    def coffee(record = last_coffee)
+      return "Ти ще тут не пив каву" unless record
+
+      record.destroy!
       Zhmykhcoins::Bank.new(@chat).cover_debt(@user)
       "Видалив твою останню каву. Сьогодні: #{coffee_today}"
     end
 
-    def gato
-      last_entry = @user.entries.where(chat: @chat).order(:created_at, :id).last
-      return "Ти ще тут не гатив, придурок" unless last_entry
+    def gato(record = last_gato)
+      return "Ти ще тут не гатив, придурок" unless record
 
-      last_entry.destroy!
+      record.destroy!
       "Твоє останнє гатіння видалено. \nТіряйся"
     end
 
