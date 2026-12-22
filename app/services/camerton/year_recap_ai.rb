@@ -1,11 +1,8 @@
 module Camerton
-  # The year recap's AI lines on each member's card: a title for their year
-  # (on the image card), a joke horoscope for the next year and a roast, written from the member's numbers
-  # (YearRecapBuilder) and what they said about the music this year. One
-  # model call per member; a member the model fails for gets neither line,
-  # and the recap goes out without them.
+  # The Camerton recap's AI lines for each member (see YearRecapJokes), from
+  # their numbers (YearRecapBuilder) and what they said about the music this
+  # year.
   class YearRecapAi
-    MODEL = OpenAiClient::CHAT_MODEL
     # Of the member's year, the best- and worst-scored reviews with a
     # summary, this many each, as material for the jokes.
     QUOTES = 10
@@ -20,47 +17,20 @@ module Camerton
       Не починай зі звертання чи імені: імʼя вже стоїть на картці. Не вигадуй релізів, яких нема в даних.
     TEXT
 
-    SCHEMA = {
-      type: "object",
-      additionalProperties: false,
-      required: %w[title horoscope roast],
-      properties: { title: { type: "string" }, horoscope: { type: "string" }, roast: { type: "string" } }
-    }.freeze
-
     def initialize(chat:, client: OpenAiClient.build)
       @chat = chat
-      @client = client
+      @jokes = YearRecapJokes.new(client: client)
     end
 
-    # Adds "title", "horoscope" and "roast" to each member of YearRecapBuilder's data
-    # (nil when the model failed) and returns the data.
+    # Adds "title", "horoscope" and "roast" to each member of
+    # YearRecapBuilder's data and returns it; all nil for a member the model
+    # failed for.
     def add(data)
-      data.fetch("members").each do |member|
-        lines = write(member, data.fetch("year"))
-        %w[title horoscope roast].each { |key| member[key] = lines&.fetch(key) }
-      end
+      data.fetch("members").each { |member| @jokes.add(member, task: TASK, input: input(member, data.fetch("year"))) }
       data
     end
 
     private
-
-    def write(member, year)
-      response = @client.chat.completions.create(
-        model: MODEL,
-        reasoning_effort: :low,
-        messages: [
-          { role: "system", content: AnswerFiles.text("lib/ai_prompt/v2.txt") },
-          { role: "system", content: TASK },
-          { role: "user", content: JSON.generate(input(member, year)) }
-        ],
-        response_format: { type: "json_schema", json_schema: { name: "year_recap_lines", strict: true, schema: SCHEMA } }
-      )
-      lines = JSON.parse(response.choices[0].message.content).transform_values(&:strip)
-      lines if lines.values.all?(&:present?)
-    rescue OpenAI::Errors::Error, JSON::ParserError => e
-      Rails.logger.warn("[Camerton::YearRecapAi] Member #{member['user_id']}: #{e.class}: #{e.message}")
-      nil
-    end
 
     def input(member, year)
       user = User.find(member["user_id"])

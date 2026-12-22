@@ -3,21 +3,20 @@ require "erb"
 module Gatylnia
   # The гатильня year recap's messages, in the order they go out, as Telegram
   # HTML: intro, push-ups, coffee, жмихкоїни with the messages that got and
-  # lost the most (forwarded), titles, gatos, a card per member, and Гатун
-  # року last. A section with nothing in it is left out. `data` is
-  # YearRecapBuilder's; `chat` is the chat it was built from, whose members'
+  # lost the most (forwarded), titles, gatos, an image and a
+  # text card per member, and Гатун року with their image card last. A
+  # section with nothing in it is left out. `data` is YearRecapBuilder's with
+  # YearRecapAi's lines; `chat` is the chat it was built from, whose members'
   # names and pseudonyms are used. Four queries however long the recap is.
   #
-  # Who leads in gatos is kept for the end: the gato section and the cards
-  # don't say how many anyone has.
+  # The gato section doesn't say how many anyone has: the cards do, from the
+  # fewest up to the winner's.
   class YearRecapMessages
     MONTHS = Camerton::Stats::MONTHS
     # "14 червня", "з травня"
     MONTHS_OF = TelegramExport::HtmlParser::MONTHS
     WEEKDAYS = %w[понеділок вівторок середа четвер пʼятниця субота неділя].freeze
     MEDALS = %w[🥇 🥈 🥉].freeze
-    # A member who did less than this all year gets no card.
-    MIN_FOR_CARD = 10
     # Of a deleted message quoted instead of forwarded.
     QUOTE_LIMIT = 1000
 
@@ -26,8 +25,8 @@ module Gatylnia
       "talker" => [ "🗣", "Балакун року", ->(value) { count(value, "повідомлення", "повідомлення", "повідомлень") } ],
       "most_reactions" => [ "❤️", "Улюбленець реакцій", ->(value) { count(value, "реакція", "реакції", "реакцій") } ],
       "night_gato" => [ "🌙", "Нічний гатун", ->(value) { count(value, "нічне гатіння", "нічні гатіння", "нічних гатінь") } ],
-      "gato_streak" => [ "🔥", "Найдовша серія", ->(value) { "#{count(value, 'день', 'дні', 'днів')} поспіль" } ],
-      "gato_break" => [ "🌵", "Найдовша перерва", ->(value) { count(value, "день", "дні", "днів") } ]
+      "gato_streak" => [ "🔥", "Найдовша серія гатінь", ->(value) { "#{count(value, 'день', 'дні', 'днів')} поспіль" } ],
+      "gato_break" => [ "🌵", "Найдовша перерва між гатіннями", ->(value) { count(value, "день", "дні", "днів") } ]
     }.freeze
 
     # "1 100 жмихкоїнів"
@@ -45,8 +44,8 @@ module Gatylnia
       @year = data.fetch("year")
     end
 
-    # [{ "text" => html } or { "forward" => { chat_id, message_id, text } }, ...],
-    # ready for YearRecapDelivery#parts.
+    # [{ "text" => html } { "card" => YearRecapCard's hash } or
+    # { "forward" => { chat_id, message_id, text } }, ...], ready for YearRecapDelivery#parts.
     def parts
       [
         "🚽 Гатильня-#{@year}: підсумки року. Сідайте зручніше, ви це вмієте.",
@@ -184,42 +183,71 @@ module Gatylnia
       last.yday
     end
 
-    # In the names' order: the data's is by gatos, which would give away the
-    # end.
+    # Everyone but Гатун року, the fewest gatos first: an image and a text
+    # card each.
     def cards
-      @data.fetch("members")
-        .select { |member| member.values_at("gatos", "coffee", "push_ups").sum >= MIN_FOR_CARD }
-        .sort_by { |member| name(member["user_id"]) }
-        .map { |member| card(member) }
+      @data.fetch("members").reject { |member| winner?(member) }.reverse
+        .flat_map { |member| [ image_card(member), card(member) ] }
     end
 
     def card(member)
       record = member["gato_record"]
       [
-        "🚽 <b>#{mention(member['user_id'])}, твій #{@year}</b>",
-        ("Рекорд гатінь за день: #{record['total']} (#{date(record['date'])})" if record),
-        ("Найдовша серія: #{count(member['gato_streak'], 'день', 'дні', 'днів')}" if member["gato_streak"] > 1),
+        "🚽 <b>#{full_mention(member['user_id'])}, твій #{@year}</b>",
+        "Гатінь: #{number(member['gatos'])}#{", рекорд #{record['total']} за день (#{date(record['date'])})" if record}",
+        ("Найдовша серія гатінь: #{count(member['gato_streak'], 'день', 'дні', 'днів')}" if member["gato_streak"] > 1),
         "Кав: #{number(member['coffee'])}",
         "Підходів: #{number(member['push_ups'])}",
-        "Жмихкоїни: #{signed(member['points'])}"
+        "Жмихкоїни: #{signed(member['points'])}",
+        *jokes(member)
       ].compact.join("\n")
     end
 
-    # Everyone below first place, from the last up, then the winner (or
-    # everyone tied for it) in the recap's last message.
-    def gatun_of_the_year
-      ranking = @data.fetch("gatos").fetch("ranking")
-      return [] if ranking.empty?
-
-      best = ranking.first["total"]
-      winners, others = ranking.partition { |row| row["total"] == best }
-      countdown = others.each_with_index.map { |row, index| "#{winners.size + index + 1}. #{name(row['user_id'])}: #{number(row['total'])}" }.reverse
-      names = winners.map { |row| mention(row["user_id"]) }.join(", ")
+    def jokes(member)
       [
-        blocks([ "🥁 А тепер головне. <b>Гатун року</b>" ], countdown),
-        "🏆💩 <b>ГАТУН РОКУ #{@year}: #{names}</b>\n\n" \
-          "#{count(best, 'гатіння', 'гатіння', 'гатінь')}. Унітаз пишається #{winners.one? ? 'тобою' : 'вами'}."
+        ("🔥 #{escape(member['roast'])}" if member["roast"]),
+        ("🔮 Гороскоп на #{@year + 1}: #{escape(member['horoscope'])}" if member["horoscope"])
+      ].compact
+    end
+
+    # What YearRecapCard draws, names resolved now: the job that sends it
+    # draws it later.
+    def image_card(member)
+      user = users.fetch(member["user_id"])
+      {
+        "card" => {
+          "recap" => "gatylnia",
+          "name" => [ @chat.member_names.name(user), ("@#{user.username}" if user.username.present?) ].compact.join(" · "),
+          "telegram_id" => user.telegram_id,
+          "year" => @year,
+          "winner" => winner?(member),
+          "gato_record" => member.dig("gato_record", "total").to_i,
+          **member.slice("title", "gatos", "gato_months", "gato_streak", "coffee", "push_ups", "points")
+        }
+      }
+    end
+
+    # The drum roll, the winner (or everyone tied for it), and their image
+    # cards, the recap's last messages.
+    def gatun_of_the_year
+      ids = @data.fetch("winner_ids")
+      return [] if ids.empty?
+
+      best = @data.fetch("gatos").fetch("ranking").first["total"]
+      winners = @data.fetch("members").select { |member| winner?(member) }
+      [
+        "🥁 А тепер головне…",
+        blocks(
+          [ "🏆💩 <b>ГАТУН РОКУ #{@year}: #{ids.map { |user_id| full_mention(user_id) }.join(', ')}</b>" ],
+          [ "#{count(best, 'гатіння', 'гатіння', 'гатінь')}. Унітаз пишається #{ids.one? ? 'тобою' : 'вами'}." ],
+          *winners.map { |member| jokes(member) }
+        ),
+        *winners.map { |member| image_card(member) }
       ]
+    end
+
+    def winner?(member)
+      @data.fetch("winner_ids").include?(member["user_id"])
     end
 
     # Groups of lines with a blank line between; nil lines and empty groups
@@ -286,6 +314,11 @@ module Gatylnia
       Camerton::Formatting.mention(user, @chat.member_names.name(user))
     end
 
+    # "Боря (@artem)"; without a username the mention shows the name itself.
+    def full_mention(user_id)
+      users.fetch(user_id).username.present? ? "#{name(user_id)} (#{mention(user_id)})" : mention(user_id)
+    end
+
     def name(user_id)
       escape(@chat.member_names.name(users.fetch(user_id)))
     end
@@ -301,7 +334,7 @@ module Gatylnia
 
     def user_ids(node)
       case node
-      when Hash then node.flat_map { |key, value| key.in?(%w[user_id user_ids]) ? Array(value) : user_ids(value) }
+      when Hash then node.flat_map { |key, value| key.in?(%w[user_id user_ids winner_ids]) ? Array(value) : user_ids(value) }
       when Array then node.flat_map { |value| user_ids(value) }
       else []
       end

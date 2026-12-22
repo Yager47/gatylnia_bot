@@ -64,7 +64,8 @@ class SendYearRecapPartJob < ApplicationJob
     Dir.mktmpdir("year-recap-card") do |dir|
       avatar = Camerton::MemberAvatar.download(card["telegram_id"], dir: dir)
       path = File.join(dir, "card.png")
-      Camerton::YearRecapCard.new(card, avatar: avatar).write(path)
+      drawer = card["recap"] == "gatylnia" ? Gatylnia::YearRecapCard : Camerton::YearRecapCard
+      drawer.new(card, avatar: avatar).write(path)
       reply = chat.messages.create!(role: :assistant, content: "🖼 Картка року: #{card['name']}")
       ChatMessenger.new(chat: chat).deliver_photo(reply, path)
     end

@@ -39,6 +39,7 @@ class StartYearRecapJob < ApplicationJob
   def gatylnia(chat, year)
     others = Chat.where(telegram_id: ENV["YEAR_RECAP_POINTS_CHAT_ID"].presence).where.not(id: chat.id).to_a
     data = Gatylnia::YearRecapBuilder.new(chat: chat, year: year, points_chats: [ chat, *others ]).call
+    Gatylnia::YearRecapAi.new(chat: chat).add(data)
     [ data, Gatylnia::YearRecapMessages.new(chat: chat, data: data).parts ]
   end
 end
