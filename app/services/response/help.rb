@@ -100,6 +100,7 @@ module Response
         command("/menu", "кнопки для цього релізу: оцінки, пропусти, оцінки артиста", hint: "відповіддю на реліз"),
         fact("Посилання з YouTube Music, Apple Music чи Spotify — запишу пісню чи альбом"),
         fact("Відповідь на нього текстом, голосовим чи кружечком — твоя оцінка 1–10"),
+        *music_rewards_line,
         command("#{bot} видали мою оцінку", "приберу твою оцінку цього релізу", hint: "#{SIMILAR}, відповіддю на реліз"),
         command("#{bot} топ / дно [альбоми|пісні] [за тиждень|місяць]", "найкращі й найгірші релізи"),
         command("#{bot} оцінки", "хто як його оцінив", hint: "відповіддю на реліз"),
@@ -135,6 +136,16 @@ module Response
         command("#{bot} ачівки / досягнення", "усі ачівки й скільки людей їх здобули"),
         command("#{bot} мої ачівки / мої досягнення", "твої ачівки й скільки лишилось до наступних")
       ].join("\n")
+    end
+
+    def music_rewards_line
+      return [] unless Zhmykhcoins::Rewards.on?(@chat)
+
+      share, review = Zhmykhcoins::MusicRewards::SHARE, Zhmykhcoins::MusicRewards::REVIEW
+      [ fact(
+        "Плачу жмихкоїнами: новий для чату трек +#{share['song']}, альбом +#{share['album']} (до #{Zhmykhcoins::MusicRewards::SHARES_A_DAY} на день); " \
+          "оцінка чужої пісні +#{review['song']}, альбому +#{review['album']} (до #{Zhmykhcoins::MusicRewards::REVIEWS_A_DAY} на день); ачівки теж платять"
+      ) ]
     end
 
     def notes_section

@@ -1,6 +1,6 @@
 require "rails_helper"
 
-RSpec.describe Achievements::Checker do
+RSpec.describe Achievements::Checker, :old_coin_rules do
   # Stands in for a real rule: whoever is in winners qualifies.
   let(:rule) do
     Class.new(Achievements::Rule) do

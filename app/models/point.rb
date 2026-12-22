@@ -7,5 +7,8 @@ class Point < ApplicationRecord
   # Set when it's the reward for a coffee or a push-up set.
   belongs_to :activity, optional: true, inverse_of: :reward
 
+  # reward_key: what a Zhmykhcoins::Rewards payment was for ("review-12");
+  # unique per member and chat.
+
   validates :amount, numericality: { only_integer: true, other_than: 0 }
 end

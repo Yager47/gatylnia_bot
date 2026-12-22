@@ -1,6 +1,6 @@
 require "rails_helper"
 
-RSpec.describe Achievements::Streaks do
+RSpec.describe Achievements::Streaks, :old_coin_rules do
   let(:chat) { create(:chat, camerton_enabled: true) }
   let(:olya) { create(:user, username: "olya", chats: [ chat ]) }
 

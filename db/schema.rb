@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_20_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_150100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -158,7 +158,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_20_150000) do
     t.datetime "updated_at", null: false
     t.bigint "giver_id"
     t.bigint "activity_id"
+    t.string "reward_key"
     t.index ["activity_id"], name: "index_points_on_activity_id", unique: true
+    t.index ["chat_id", "user_id", "reward_key"], name: "index_points_on_chat_id_and_user_id_and_reward_key", unique: true, where: "(reward_key IS NOT NULL)"
     t.index ["chat_id", "user_id"], name: "index_points_on_chat_id_and_user_id"
     t.index ["giver_id", "created_at"], name: "index_points_on_giver_id_and_created_at"
     t.index ["user_id"], name: "index_points_on_user_id"

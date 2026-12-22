@@ -15,6 +15,7 @@ module Achievements
       @now = now
       @period_at = period_at
       @header = header
+      @payout = Payout.new(chat)
     end
 
     # The chat row lock makes a parallel run wait and then see this one's
@@ -34,7 +35,8 @@ module Achievements
 
     private
 
-    # Returns [[:awarded | :leveled | :revoked, rule, achievement], ...].
+    # Returns [[:awarded | :leveled | :revoked, rule, achievement, жмихкоїни
+    # it brought or took], ...].
     def sync(rule)
       rule.periods(@chat, @period_at).flat_map { |period| sync_period(rule, period) }
     end
@@ -47,7 +49,8 @@ module Achievements
       revoked = rows.values.reject { |row| row.revoked? || levels.key?(row.user_id) }
       revoked.each { |row| row.update!(revoked_at: @now) }
 
-      kept.map { |change, row| [ change, rule, row ] } + revoked.map { |row| [ :revoked, rule, row ] }
+      kept.map { |change, row| [ change, rule, row, change == :awarded ? @payout.award(rule, row) : 0 ] } +
+        revoked.map { |row| [ :revoked, rule, row, @payout.take_back(row) ] }
     end
 
     # [change, row] for a new, restored or higher-level achievement, or nil
@@ -67,10 +70,10 @@ module Achievements
     end
 
     def text(changes)
-      users = User.where(id: changes.map { |_change, _rule, row| row.user_id }).index_by(&:id)
+      users = User.where(id: changes.map { |_change, _rule, row, _coins| row.user_id }).index_by(&:id)
 
-      lines = changes.map do |change, rule, row|
-        rule.line(change, Camerton::Formatting.mention(users.fetch(row.user_id), @chat.member_names.name(users.fetch(row.user_id))), row.level, period_key: row.period)
+      lines = changes.map do |change, rule, row, coins|
+        rule.line(change, Camerton::Formatting.mention(users.fetch(row.user_id), @chat.member_names.name(users.fetch(row.user_id))), row.level, period_key: row.period) + Payout.note(coins)
       end
       [ @header, *lines ].compact.join("\n")
     end

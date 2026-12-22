@@ -39,7 +39,7 @@ module Gatylnia
     private
 
     def points
-      Point.where(chat: @chats, created_at: @range, activity_id: nil).order(:created_at, :id)
+      Point.where(chat: @chats, created_at: @range, activity_id: nil, reward_key: nil).order(:created_at, :id)
     end
 
     def replies
