@@ -21,10 +21,21 @@ module Response
     def call
       return unless WEAPONS.include?(@user_weapon)
 
-      reply(fight)
+      reply(Zhmykhcoins.new_rules? ? staked_fight : fight)
     end
 
     private
+
+    # Locks the user's row so two games at once can't both stake the same
+    # last жмихкоїни.
+    def staked_fight
+      Zhmykhcoins::Bank.new(@chat).open
+      @user.with_lock do
+        next Zhmykhcoins.not_enough(@user, @chat, STAKE) unless Zhmykhcoins.affordable?(@user, @chat, STAKE)
+
+        fight
+      end
+    end
 
     def fight
       bot_weapon = WEAPONS.sample(random: @random)

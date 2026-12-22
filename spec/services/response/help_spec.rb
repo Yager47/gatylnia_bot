@@ -1,6 +1,6 @@
 require "rails_helper"
 
-RSpec.describe Response::Help do
+RSpec.describe Response::Help, :old_coin_rules do
   let(:chat) { create(:chat, mode: :default) }
   let(:user) { create(:user, chats: [ chat ]) }
 

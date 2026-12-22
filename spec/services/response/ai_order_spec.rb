@@ -1,6 +1,6 @@
 require "rails_helper"
 
-RSpec.describe Response::AiOrder do
+RSpec.describe Response::AiOrder, :old_coin_rules do
   let(:chat) { create(:chat) }
   let(:user) { create(:user, first_name: "Іван", chats: [ chat ]) }
   let!(:olga) { create(:user, first_name: "Ольга", last_name: nil, username: "Olga_K", chats: [ chat ]) }

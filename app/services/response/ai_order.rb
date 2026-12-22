@@ -3,7 +3,7 @@ module Response
   # roast for ROAST_FEE, "анекдот [про …]" an anecdote for ANECDOTE_FEE. The
   # fee is taken only when the model delivers: a failed or empty answer costs
   # nothing. Like "пошли @нік", a roast needs a balance that covers it; an
-  # anecdote may take a balance below zero.
+  # anecdote may take a balance below zero until Zhmykhcoins::NEW_RULES_FROM.
   class AiOrder
     include Responder
 
@@ -77,6 +77,9 @@ module Response
     end
 
     def anecdote(topic)
+      strict = Zhmykhcoins.new_rules?
+      return too_poor(ANECDOTE_FEE) if strict && !Zhmykhcoins.affordable?(@user, @chat, ANECDOTE_FEE)
+
       text = write(
         "Розкажи один короткий анекдот (до 80 слів) про #{topic}. Він для нашого чату музикантів: можна згадувати " \
           "учасників і те, що вони писали вище. Лише сам анекдот, без вступу й пояснень. " \
@@ -84,7 +87,11 @@ module Response
       )
       return reply(UNAVAILABLE) unless text
 
-      @user.points.create!(chat: @chat, amount: -ANECDOTE_FEE, reason: @command)
+      if strict
+        return too_poor(ANECDOTE_FEE) unless spend(ANECDOTE_FEE)
+      else
+        @user.points.create!(chat: @chat, amount: -ANECDOTE_FEE, reason: @command)
+      end
       reply("#{@chat.member_names.first_name(@user)} замовив анекдот за #{Zhmykhcoins.count(ANECDOTE_FEE)}:\n\n#{text}")
     end
 
@@ -101,8 +108,8 @@ module Response
       Zhmykhcoins.spend(@user, @chat, fee, reason: @command)
     end
 
-    def too_poor
-      reply(Zhmykhcoins.not_enough(@user, @chat, ROAST_FEE))
+    def too_poor(fee = ROAST_FEE)
+      reply(Zhmykhcoins.not_enough(@user, @chat, fee))
     end
 
     def mention(user)

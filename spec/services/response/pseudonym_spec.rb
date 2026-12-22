@@ -1,6 +1,6 @@
 require "rails_helper"
 
-RSpec.describe Response::Pseudonym do
+RSpec.describe Response::Pseudonym, :old_coin_rules do
   let(:chat) { create(:chat) }
   let(:user) { create(:user, first_name: "Петро", last_name: nil, chats: [ chat ]) }
   let!(:savings) { create(:point, user: user, chat: chat, amount: 1000) }

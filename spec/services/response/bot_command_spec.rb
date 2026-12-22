@@ -1,6 +1,6 @@
 require "rails_helper"
 
-RSpec.describe Response::BotCommand do
+RSpec.describe Response::BotCommand, :old_coin_rules do
   let(:chat) { create(:chat) }
   let(:user) { create(:user, chats: [ chat ]) }
 

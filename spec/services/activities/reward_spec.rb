@@ -1,6 +1,6 @@
 require "rails_helper"
 
-RSpec.describe Activities::Reward do
+RSpec.describe Activities::Reward, :old_coin_rules do
   let(:chat) { create(:chat) }
   let(:user) { create(:user, chats: [ chat ]) }
   let(:morning) { Time.zone.local(2026, 10, 22, 8, 0) }

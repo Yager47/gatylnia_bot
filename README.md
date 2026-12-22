@@ -32,6 +32,21 @@ and says so; `@<bot> мій ліміт` (or `ліміт`) shows what's left of y
 posts the past week's summary: each member's change, the week's top earner
 ("жмихкоїн тижня") and the most generous giver.
 
+**From January 1, 2027 (Kyiv)** the rules change by themselves
+([`Zhmykhcoins::Bank`](app/services/zhmykhcoins/bank.rb) and
+[`Transfer`](app/services/zhmykhcoins/transfer.rb)):
+
+- Everyone starts over with 1000, Гатун року with 2000. Older points stay in the
+  database for the stats but no longer count.
+- The chats in `ZHMYKHCOINS_BANK_CHAT_IDS` share one bank: one balance per
+  member, one daily allowance, and one Monday summary, in the first chat listed.
+  Set it before January 1: chats that open apart each hand out their own 1000.
+- The first 100 given a day are free; the rest come out of the giver's balance,
+  with no daily limit. Taking costs the taker half of what they take, and what's
+  paid is gone.
+- No balance goes below zero: a take, a gift or a 4th coffee is cut down to
+  what's there, and rock-paper-scissors and anecdotes are refused without enough.
+
 A pseudonym costs 500: `@<bot> псевдонім Сер Гатило` (up to 32 characters,
 unique in the chat whatever the case) makes the bot call you that in every
 reply in this chat, AI replies included; @mentions stay your Telegram
@@ -139,6 +154,8 @@ else needs to run.
 | `DISCOGS_TOKEN` | no | Raises the Discogs rate limit from 25 to 60 requests a minute |
 | `YEAR_RECAP_OWNER_ID` | no | Telegram user id of the one member who can post a year recap (`@<bot> підсумки року камертон\|гатильня [year]`) |
 | `YEAR_RECAP_POINTS_CHAT_ID` | no | Telegram id of another chat whose жмихкоїни also count in the гатильня recap |
+| `IGNORED_USER_IDS` | no | Telegram user ids, separated by commas, left out of balances, the 2027 starting жмихкоїни, `гатуни за …`, random picks and achievement percentages; the year recap still counts them |
+| `ZHMYKHCOINS_BANK_CHAT_IDS` | no | Telegram ids, separated by commas, of the chats that share one жмихкоїни bank from January 1, 2027; the first one gets the weekly summary |
 | `YEAR_RECAP_TEST_CHAT_ID`, `YEAR_RECAP_SOURCE_CHAT_ID` | no | Rehearsal of the Камертон recap: in the test chat it's built from the source chat |
 | `DATABASE_URL` | production | Postgres connection |
 | `RAILS_MAX_THREADS` | no | Puma threads (default 3) |

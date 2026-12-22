@@ -1,6 +1,6 @@
 require "rails_helper"
 
-RSpec.describe Activities::Recorder do
+RSpec.describe Activities::Recorder, :old_coin_rules do
   let(:chat) { create(:chat) }
   let(:user) { create(:user, chats: [ chat ]) }
   let(:sent_at) { Time.zone.local(2026, 10, 12, 8, 15) }

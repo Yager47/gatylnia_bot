@@ -18,9 +18,12 @@ module Activities
     # Locks the user's row so two activities recorded at once are numbered
     # one after the other.
     def grant
+      bank = Zhmykhcoins::Bank.new(@activity.chat)
+      bank.open
       @activity.user.with_lock do
         number = number_today
         amount = @activity.coffee? ? COFFEE.find { |cups, _| cups.cover?(number) }.last : push_ups_amount(number)
+        amount = -bank.loss(@activity.user, -amount) if amount.to_i.negative?
         next if amount.to_i.zero?
 
         @activity.create_reward!(user: @activity.user, chat: @activity.chat, amount: amount, reason: reason(number))

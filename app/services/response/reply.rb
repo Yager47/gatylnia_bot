@@ -4,6 +4,8 @@ module Response
   # Each member can give or take DAILY_BUDGET in total per chat per day:
   # +300 and -200 use it all up. A number bigger than what's left gives (or
   # takes) only what's left and says so.
+  #
+  # From Zhmykhcoins::NEW_RULES_FROM: Zhmykhcoins::Transfer's rules instead.
   class Reply
     include Responder
 
@@ -45,7 +47,7 @@ module Response
       receiver = User.find_by(telegram_id: receiver_id)
       return if !receiver || @user == receiver
 
-      reply(give(receiver, amount))
+      reply(Zhmykhcoins.new_rules? ? transfer(receiver, amount) : give(receiver, amount))
     end
 
     private
@@ -64,9 +66,40 @@ module Response
       end
     end
 
+    def transfer(receiver, asked)
+      reason = @reply_to_message[:text]
+      result = Zhmykhcoins::Transfer.new(giver: @user, receiver: receiver, chat: @chat, reason: reason).call(asked)
+      return refusal(result, receiver, asked) if result.amount.zero?
+
+      [ answer(result.amount, reason, receiver), cut_note(result, asked), paid_note(result) ].compact.join("\n\n")
+    end
+
+    def refusal(result, receiver, asked)
+      return "Безкоштовна сотня на сьогодні вже роздана, а своїх у тебе нуль. Приходь завтра" if asked.positive?
+      return "#{@chat.member_names.name(receiver)} вже на нулі, забирати нема шо" if result.nothing_to_take
+
+      "Забрати коштує половину, а в тебе нуль"
+    end
+
+    def cut_note(result, asked)
+      return if result.amount == asked
+
+      "#{result.amount.positive? ? 'Дав' : 'Забрав'} #{result.amount.abs} з #{asked.abs}, на більше не вистачає"
+    end
+
+    def paid_note(result)
+      return if result.paid.zero?
+
+      "З твоєї кишені: #{result.paid}, лишилось #{Zhmykhcoins.count(result.left)}"
+    end
+
     def point_answer(point, receiver)
-      response = "#{@chat.member_names.name(receiver)} отримує #{Zhmykhcoins.count(point.amount, signed: true)}"
-      response += " по причині: \n\"#{quote(point.reason)}\"" if point.reason.present?
+      answer(point.amount, point.reason, receiver)
+    end
+
+    def answer(amount, reason, receiver)
+      response = "#{@chat.member_names.name(receiver)} отримує #{Zhmykhcoins.count(amount, signed: true)}"
+      response += " по причині: \n\"#{quote(reason)}\"" if reason.present?
       response
     end
 

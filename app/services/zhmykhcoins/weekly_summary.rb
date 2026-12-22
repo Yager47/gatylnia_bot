@@ -9,11 +9,13 @@ module Zhmykhcoins
   #
   #   🎁 Найщедріший: Іван, роздав 450
   # Members whose balance didn't move are left out. Five queries however many
-  # members and points there are, pseudonyms included.
+  # members and points there are, pseudonyms included. Chats that share a
+  # bank get one summary, in the bank's first chat.
   class WeeklySummary
     def initialize(chat, now: Time.current)
       @chat = chat
       @now = now
+      @bank = Bank.new(chat)
     end
 
     # Sends at most once per Monday. The chat row lock makes a parallel or
@@ -35,12 +37,14 @@ module Zhmykhcoins
 
     # nil when nobody's balance moved.
     def text
+      return unless @bank.chats.first == @chat
+
       changes = week_points.group(:user_id).sum(:amount).reject { |_user_id, amount| amount.zero? }
       return if changes.empty?
 
       generous = week_points.where("amount > 0").where.not(giver_id: nil).group(:giver_id).sum(:amount).max_by { |_id, amount| amount }
       users = User.where(id: changes.keys + [ generous&.first ].compact).index_by(&:id)
-      totals = @chat.points.where(user_id: changes.keys).group(:user_id).sum(:amount)
+      totals = @bank.balances
       ranked = changes.sort_by { |user_id, amount| [ -amount, name(users[user_id]) ] }
 
       [
@@ -58,7 +62,7 @@ module Zhmykhcoins
     end
 
     def week_points
-      @chat.points.where(created_at: (@now - 1.week).all_week)
+      @bank.earned.where(created_at: (@now - 1.week).all_week)
     end
 
     # Only for someone who came out ahead.

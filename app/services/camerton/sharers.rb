@@ -28,9 +28,9 @@ module Camerton
     # most one review per release, so "every member" is a count.
     def unanimous_flops
       @unanimous_flops ||= begin
-        members = ChatUser.where(chat: @chat).select(:user_id)
+        members = @chat.users.select(:id)
         Review.where(chat: @chat, score: Review::LABELS[:bad], user_id: members)
-          .group(:release_id).having("COUNT(*) = (?)", ChatUser.where(chat: @chat).select("COUNT(*)"))
+          .group(:release_id).having("COUNT(*) = (?)", @chat.users.select("COUNT(*)"))
           .select(:release_id)
       end
     end

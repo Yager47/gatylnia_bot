@@ -1,6 +1,6 @@
 require "rails_helper"
 
-RSpec.describe Zhmykhcoins::WeeklySummary do
+RSpec.describe Zhmykhcoins::WeeklySummary, :old_coin_rules do
   let(:chat) { create(:chat) }
   # Monday 10:00 Kyiv: the summary covers Mon 12 – Sun 18 October.
   let(:now) { Time.zone.local(2026, 10, 19, 10, 0) }
