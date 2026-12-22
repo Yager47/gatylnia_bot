@@ -22,7 +22,13 @@ RSpec.describe Response::BotCommand, :old_coin_rules do
     it "skips users without entries in the period" do
       create(:entry, chat: chat, user: user, created_at: 2.years.ago)
 
-      expect(stats_for("рік")).to eq("Гатуни за поточний рік:\n\n")
+      expect(stats_for("місяць")).to eq("Гатуни за поточний місяць:\n\n")
+    end
+
+    it "leaves the year to the year recap" do
+      [ "гатуни", "кава", "віджимання" ].each do |word|
+        expect(described_class.new(user: user, chat: chat, text: "@test_bot #{word} за рік").call).to be_nil
+      end
     end
 
     # Production (Heroku) and CI run with a UTC system clock, where Date.today

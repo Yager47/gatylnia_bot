@@ -99,10 +99,10 @@ RSpec.describe Camerton::Menu do
     expect(buttons(described_class.screen("top"))).to eq([
       [ [ "Усе", "menu:top:all" ] ],
       [ [ "🎵 Пісні", "menu:top:song" ], [ "💿 Альбоми", "menu:top:album" ] ],
-      [ [ "За тиждень", "menu:top:week" ], [ "За місяць", "menu:top:month" ], [ "За рік", "menu:top:year" ] ],
+      [ [ "За тиждень", "menu:top:week" ], [ "За місяць", "menu:top:month" ] ],
       [ [ "« Назад", "menu:main" ] ]
     ])
-    expect(buttons(described_class.screen("bottom")).flatten(1).map(&:last)).to include("menu:bottom:year")
+    expect(buttons(described_class.screen("bottom")).flatten(1).map(&:last)).to include("menu:bottom:month")
   end
 
   it "fits every button's callback data in Telegram's 64 bytes" do

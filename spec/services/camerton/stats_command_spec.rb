@@ -11,13 +11,14 @@ RSpec.describe Camerton::StatsCommand do
     expect(command("топ")).to start_with("🏆 Топ за весь час:")
     expect(command("дно")).to start_with("🗑 Дно за весь час:")
     expect(command("топ за тиждень")).to start_with("🏆 Топ за поточний тиждень:")
-    expect(command("дно за рік")).to start_with("🗑 Дно за поточний рік:")
+    expect(command("дно за місяць")).to start_with("🗑 Дно за поточний місяць:")
   end
 
   it "answers топ and дно for albums or songs, with or without a period" do
     expect(command("топ альбоми")).to start_with("🏆 Топ альбомів за весь час:")
     expect(command("дно пісні за місяць")).to start_with("🗑 Дно пісень за поточний місяць:")
-    expect(command("топ за рік альбоми")).to be_nil
+    expect(command("топ за місяць альбоми")).to be_nil
+    expect(command("топ за рік")).to be_nil
   end
 
   it "uses the Kyiv calendar for periods" do
