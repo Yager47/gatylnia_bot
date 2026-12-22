@@ -38,6 +38,7 @@ class DefaultHandler < ChatModeHandler
     [
       -> { Response::Reply.new(user: user, chat: @chat, text: text, reply_to_message: @message[:reply_to_message]).call unless edited },
       -> { Response::Pseudonym.new(user: user, chat: @chat, text: message.content).call unless edited },
+      -> { Duels::Challenge.new(user: user, text: text, chat: @chat, reply_to_message: @message[:reply_to_message]).call unless edited },
       -> { Response::BotCommand.new(user: user, text: text, chat: @chat, reply_to_message: @message[:reply_to_message]).call },
       -> { removal(text) unless edited },
       -> { gato(message, text) unless edited },

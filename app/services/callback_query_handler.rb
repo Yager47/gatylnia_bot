@@ -1,7 +1,8 @@
 require "telegram/bot"
 
 # A press of an inline button under one of the bot's messages in a group
-# chat (a callback query), in a chat with Camerton on. A Camerton::Menu
+# chat (a callback query). A duel's button (Duels::Press) works in any
+# chat; the rest need Camerton on. A Camerton::Menu
 # button runs its command for the presser and posts the answer as a new
 # message, and may switch the menu message to another screen. A release
 # menu button (Camerton::ReleaseMenu) does the same for its share, the
@@ -21,8 +22,10 @@ class CallbackQueryHandler
   end
 
   def call
-    answer
     chat = Chat.find_by(telegram_id: message.dig(:chat, :id).to_s)
+    return duel(chat) if chat && Duels::Press.ours?(@query[:data])
+
+    answer
     return false unless chat&.camerton_enabled? && message[:message_id]
 
     press = Camerton::Menu.press(@query[:data], chat: chat)
@@ -40,6 +43,15 @@ class CallbackQueryHandler
   # Telegram leaves the message out when it's too old to show; its chat stays.
   def message
     @query[:message] || {}
+  end
+
+  # Answered once the press is dealt with: the answer tells the presser,
+  # and nobody else, what it did.
+  def duel(chat)
+    result = Duels::Press.new(chat: chat, user: presser, data: @query[:data]).call
+    answer(result&.toast)
+    edit(chat, result.html) if result&.html
+    result.present?
   end
 
   def menu(chat, press)
@@ -105,8 +117,9 @@ class CallbackQueryHandler
     ChatMessenger.new(chat: chat, client: @client).edit(record, parse_mode: "HTML", link_preview: false, reply_markup: html.markup)
   end
 
-  def answer
-    @client.api.answer_callback_query(callback_query_id: @query[:id])
+  # text: a short note only the presser sees.
+  def answer(text = nil)
+    @client.api.answer_callback_query(**{ callback_query_id: @query[:id], text: text }.compact)
   rescue Telegram::Bot::Exceptions::ResponseError => e
     Rails.logger.warn("[CallbackQueryHandler] Couldn't answer callback query: #{e.message}")
   end
