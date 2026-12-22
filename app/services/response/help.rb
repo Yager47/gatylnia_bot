@@ -32,7 +32,7 @@ module Response
       lines =
         case @chat.mode
         when "default" then default_lines
-        when "accountant" then [ give_line, limit_line, command("#{bot} баланс", "жмихкоїни всіх у чаті"), summary_line, *pseudonym_lines ]
+        when "accountant" then [ give_line, limit_line, *duel_lines, command("#{bot} баланс", "жмихкоїни всіх у чаті"), summary_line, *pseudonym_lines ]
         when "quiet" then [ fact("Тут я мовчу і відповідаю лише на команди.") ]
         end
 
@@ -51,6 +51,7 @@ module Response
         command("#{bot} камінь / ножиці / папір", "зіграємо на 10 жмихкоїнів"),
         give_line,
         limit_line,
+        *duel_lines,
         command("#{bot} баланс", "жмихкоїни всіх у чаті"),
         summary_line,
         *pseudonym_lines,
@@ -78,6 +79,15 @@ module Response
 
     def limit_line
       command("#{bot} мій ліміт / ліміт", Zhmykhcoins.new_rules? ? "скільки ще можеш дати безкоштовно сьогодні" : "скільки ще можеш дати чи забрати сьогодні")
+    end
+
+    def duel_lines
+      return [] unless Zhmykhcoins.new_rules?
+
+      [ command(
+        "дуель 300", "камінь-ножиці-папір на 300 жмихкоїнів з кожного; переможець забирає все",
+        hint: "відповіддю на повідомлення суперника, або #{bot} дуель @нік 300"
+      ) ]
     end
 
     def pseudonym_lines

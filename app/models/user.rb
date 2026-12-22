@@ -12,6 +12,8 @@ class User < ApplicationRecord
   has_many :paged_lists, dependent: :destroy
   has_many :requested_paged_lists, class_name: "PagedList", foreign_key: :requested_by_id, dependent: :destroy, inverse_of: :requested_by
   has_many :guess_games, dependent: :destroy
+  has_many :offered_duels, class_name: "Duel", foreign_key: :challenger_id, inverse_of: :challenger, dependent: :destroy
+  has_many :received_duels, class_name: "Duel", foreign_key: :opponent_id, inverse_of: :opponent, dependent: :destroy
   has_many :audio_tracks, dependent: :destroy
   has_many :track_notes, dependent: :destroy
   has_many :achievements, dependent: :destroy

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_22_150100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_170000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -86,6 +86,25 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_150100) do
     t.datetime "supergroup_since"
     t.date "points_summary_sent_on"
     t.index ["telegram_id"], name: "index_chats_on_telegram_id", unique: true
+  end
+
+  create_table "duels", force: :cascade do |t|
+    t.bigint "chat_id", null: false
+    t.bigint "challenger_id", null: false
+    t.bigint "opponent_id", null: false
+    t.integer "stake", null: false
+    t.integer "status", null: false
+    t.integer "round", null: false
+    t.string "challenger_pick"
+    t.string "opponent_pick"
+    t.bigint "winner_id"
+    t.datetime "expires_at", null: false
+    t.bigint "telegram_message_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["challenger_id"], name: "index_duels_on_challenger_id"
+    t.index ["chat_id"], name: "index_duels_on_chat_id"
+    t.index ["opponent_id"], name: "index_duels_on_opponent_id"
   end
 
   create_table "entries", force: :cascade do |t|
@@ -442,6 +461,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_150100) do
   add_foreign_key "audio_tracks", "users"
   add_foreign_key "chat_users", "chats"
   add_foreign_key "chat_users", "users"
+  add_foreign_key "duels", "chats"
+  add_foreign_key "duels", "users", column: "challenger_id"
+  add_foreign_key "duels", "users", column: "opponent_id"
+  add_foreign_key "duels", "users", column: "winner_id"
   add_foreign_key "entries", "chats"
   add_foreign_key "entries", "users"
   add_foreign_key "guess_games", "chats"
