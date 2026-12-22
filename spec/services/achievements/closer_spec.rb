@@ -1,6 +1,6 @@
 require "rails_helper"
 
-RSpec.describe Achievements::Closer do
+RSpec.describe Achievements::Closer, :old_coin_rules do
   let(:chat) { create(:chat, camerton_enabled: true) }
   let(:olya) { create(:user, username: "olya", chats: [ chat ]) }
   # Monday of 2026-W44, at the scheduled hour.

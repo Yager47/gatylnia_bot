@@ -1,6 +1,6 @@
 module Camerton
   # Camerton's commands in chats with it on: "топ", "дно" (optionally
-  # "альбоми"/"пісні", then "за тиждень/місяць/рік"), "оцінки" in reply to a
+  # "альбоми"/"пісні", then "за тиждень/місяць"), "оцінки" in reply to a
   # shared release, "[мої] оцінки [альбоми|пісні] <артист>", "артисти", "критики",
   # "суперечливі", "статистика", "камертони", "мій смак", "смак з @нік",
   # "що послухати [альбоми|пісні] [жанр або артист] [@нік]" (or "шо послухати"),
@@ -12,8 +12,7 @@ module Camerton
     # Period word => [Time range method, label for the reply header]
     PERIODS = {
       "тиждень" => [ :all_week, "поточний тиждень" ],
-      "місяць" => [ :all_month, "поточний місяць" ],
-      "рік" => [ :all_year, "поточний рік" ]
+      "місяць" => [ :all_month, "поточний місяць" ]
     }.freeze
 
     KINDS = { "альбоми" => "album", "пісні" => "song" }.freeze

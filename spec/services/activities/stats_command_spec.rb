@@ -20,7 +20,7 @@ RSpec.describe Activities::StatsCommand do
     create(:activity, :push_ups, chat: chat, user: petro)
 
     expect(reply("віджимання за місяць")).to eq("Віджимання за поточний місяць:\n\nПетро: 1")
-    expect(reply("відтискання за рік")).to eq("Відтискання за поточний рік:\n\nПетро: 1")
+    expect(reply("відтискання за тиждень")).to eq("Відтискання за поточний тиждень:\n\nПетро: 1")
   end
 
   it "accepts день as сьогодні" do

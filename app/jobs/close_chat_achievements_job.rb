@@ -4,7 +4,7 @@ require "telegram/bot"
 class CloseChatAchievementsJob < ApplicationJob
   queue_as :default
 
-  retry_on Faraday::ConnectionFailed, Faraday::TimeoutError, wait: :polynomially_longer, attempts: 3
+  retry_on Faraday::ConnectionFailed, Faraday::TimeoutError, ActiveRecord::Deadlocked, wait: :polynomially_longer, attempts: 3
 
   discard_on ActiveJob::DeserializationError
 

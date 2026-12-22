@@ -9,13 +9,13 @@ module Response
     HELP = %w[рятуй help].freeze
     STATS_PREFIX = "гатуни за ".freeze
 
-    # Period word => [Time range method, reply header]
+    # Period word => [Time range method, reply header]. No year here or in the
+    # other stats: that's for the year recap to reveal.
     STATS_PERIODS = {
       "сьогодні" => [ :all_day, "Сьогоднішні гатуни" ],
       "день" => [ :all_day, "Сьогоднішні гатуни" ],
       "тиждень" => [ :all_week, "Гатуни за поточний тиждень" ],
-      "місяць" => [ :all_month, "Гатуни за поточний місяць" ],
-      "рік" => [ :all_year, "Гатуни за поточний рік" ]
+      "місяць" => [ :all_month, "Гатуни за поточний місяць" ]
     }.freeze
 
     # "пошли @username": the author pays the fee whether or not the target is

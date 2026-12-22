@@ -14,8 +14,8 @@ module Camerton
   # the most releases first, each running the list for that genre; and
   # « Назад. Styles and artists are typed ("шо послухати coltrane"). "Топ"
   # and "Дно" open one too: Усе,
-  # Пісні, Альбоми, За тиждень, За місяць, За рік (one filter per press; a
-  # mix like "топ альбоми за рік" is still typed). It's one message, so
+  # Пісні, Альбоми, За тиждень, За місяць (one filter per press; a mix
+  # like "топ альбоми за місяць" is still typed). It's one message, so
   # everyone sees the screen whoever pressed last left it on.
   module Menu
     # What a press does: run `command` (after "@bot"), if any, then show
@@ -53,8 +53,7 @@ module Camerton
     }.freeze
     PERIOD_FILTERS = {
       "week" => [ "За тиждень", "за тиждень" ],
-      "month" => [ "За місяць", "за місяць" ],
-      "year" => [ "За рік", "за рік" ]
+      "month" => [ "За місяць", "за місяць" ]
     }.freeze
 
     # The main-menu keys that open a sub-menu instead of running at once,
