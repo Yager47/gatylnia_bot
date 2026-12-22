@@ -5,11 +5,12 @@ module Gatylnia
   # Камінь-ножиці-папір and Видалити turn the menu into a sub-menu first.
   # Accountant mode has only the "coins" screen.
   module Menu
-    # What a press does: run `command` (after "@bot") or ask to confirm the
-    # removal of `remove`, then show `screen` on the menu message; each if
-    # any. personal: the command's answer doesn't say who it's about.
-    Press = Data.define(:command, :remove, :screen, :personal) do
-      def initialize(command: nil, remove: nil, screen: nil, personal: false)
+    # What a press does: run `command` (after "@bot"), or ask to confirm the
+    # removal of `remove` or the paid `order`, then show `screen` on the menu
+    # message; each if any. personal: the command's answer doesn't say who
+    # it's about.
+    Press = Data.define(:command, :remove, :order, :screen, :personal) do
+      def initialize(command: nil, remove: nil, order: nil, screen: nil, personal: false)
         super
       end
     end
@@ -18,7 +19,7 @@ module Gatylnia
 
     # Key => [button label, command after "@bot"].
     COMMANDS = {
-      "balance" => [ "💰 Баланс", "баланс" ],
+      "balance" => [ "💰 Мій баланс", "мій баланс" ],
       "limit" => [ "🎟 Мій ліміт", "мій ліміт" ],
       "fu" => [ "🖕 Пошли когось", "пошли когось" ],
       "support" => [ "🤗 Підтримай мене", "підтримай мене" ],
@@ -44,7 +45,8 @@ module Gatylnia
       return unless chat.default? || (chat.accountant? && [ "coins", "start", *COINS ].include?(key))
 
       if option.nil?
-        return Press.new(command: COMMANDS[key].last, personal: key == "limit") if COMMANDS.key?(key)
+        return Press.new(command: COMMANDS[key].last, personal: COINS.include?(key)) if COMMANDS.key?(key)
+        return Press.new(order: key) if OrderPrompt::ORDERS.key?(key)
 
         Press.new(screen: key) if [ "start", "main", "coins", "rps", "stats", "remove", *STATS.keys ].include?(key)
       elsif key == "rps" && WEAPONS.key?(option)
@@ -75,6 +77,7 @@ module Gatylnia
         commands(*COINS),
         [ button("📊 Статистика", "stats"), button("🗑 Видалити", "remove") ],
         commands("fu", "support"),
+        OrderPrompt::ORDERS.map { |key, order| button("#{order.label} (#{order.fee})", key) },
         commands("rhythm", "help"),
         *([ BotMenu.back(BotMenu::START_DATA) ] if BotMenu.choice?(chat))
       ]

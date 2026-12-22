@@ -32,7 +32,7 @@ module Response
       lines =
         case @chat.mode
         when "default" then default_lines
-        when "accountant" then [ give_line, limit_line, *duel_lines, command("#{bot} баланс", "жмихкоїни всіх у чаті"), summary_line, *pseudonym_lines ]
+        when "accountant" then [ give_line, limit_line, *duel_lines, command("#{bot} баланс / мій баланс", "жмихкоїни всіх у чаті чи лише твої"), summary_line, *pseudonym_lines ]
         when "quiet" then [ fact("Тут я мовчу і відповідаю лише на команди.") ]
         end
 
@@ -53,7 +53,7 @@ module Response
         give_line,
         limit_line,
         *duel_lines,
-        command("#{bot} баланс", "жмихкоїни всіх у чаті"),
+        command("#{bot} баланс / мій баланс", "жмихкоїни всіх у чаті чи лише твої"),
         summary_line,
         *pseudonym_lines,
         fact("За каву плачу жмихкоїнами: перша чашка +25, друга +10, третя 0, з четвертої −25; за підхід відтискань +100, до трьох на день"),

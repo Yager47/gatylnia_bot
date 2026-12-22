@@ -27,7 +27,7 @@ RSpec.describe Gatylnia::Menu do
   it "has something to do for every button, and a command the bot answers" do
     buttons = all_buttons
     # Main, weapons, stats, their periods, removals, « Назад to main.
-    expect(buttons.size).to eq(9 + 3 + 3 + 9 + 2 + 1)
+    expect(buttons.size).to eq(11 + 3 + 3 + 9 + 2 + 1)
 
     buttons.each do |button|
       press = described_class.press(button, chat: chat)

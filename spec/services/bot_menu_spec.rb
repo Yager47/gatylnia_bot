@@ -13,7 +13,7 @@ RSpec.describe BotMenu do
     menu = start(:default, camerton: false)
 
     expect(menu.text).to eq("🚽 Гатильня — що робимо?")
-    expect(data(menu)).to eq(%w[gm:rps gm:balance gm:limit gm:stats gm:remove gm:fu gm:support gm:rhythm gm:help])
+    expect(data(menu)).to eq(%w[gm:rps gm:balance gm:limit gm:stats gm:remove gm:fu gm:support gm:roast gm:anecdote gm:rhythm gm:help])
   end
 
   it "asks which one when both apply, and each leads back" do

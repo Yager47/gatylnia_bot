@@ -59,7 +59,7 @@ RSpec.describe Response::Help, :old_coin_rules do
     command = Response::BotCommand.new(user: user, chat: chat, text: "@test_bot рятуй")
 
     command.send(:accountant_data).each_key { |phrase| expect(help).to include(phrase) }
-    expect(help).to include("<b>@test_bot баланс</b>", "<b>@test_bot мій ліміт / ліміт</b>")
+    expect(help).to include("<b>@test_bot баланс / мій баланс</b>", "<b>@test_bot мій ліміт / ліміт</b>")
     expect(help).not_to include("підтримай мене", "камінь")
   end
 

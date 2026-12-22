@@ -108,10 +108,18 @@ RSpec.describe Response::BotCommand, :old_coin_rules do
       expect(count_queries { reply_to("@test_bot баланс") }).to eq(queries_with_one_member)
     end
 
+    it "tells only the author's own for мій баланс" do
+      create(:point, chat: chat, user: user, amount: 21)
+      create(:point, chat: chat, user: create(:user, chats: [ chat ]), amount: 500)
+
+      expect(reply_to("@test_bot мій баланс")).to eq("У тебе 21 жмихкоїн.")
+    end
+
     it "works in accountant mode too" do
       chat.update!(mode: :accountant)
 
       expect(reply_to("@test_bot баланс")).to start_with("Баланс жмихкоїнів у чаті:")
+      expect(reply_to("@test_bot мій баланс")).to eq("У тебе 0 жмихкоїнів.")
     end
   end
 

@@ -247,6 +247,10 @@ module Response
       "#{header} \n" + lines.map { |name, balance| "\n#{name}: #{balance}" }.join
     end
 
+    def my_balance
+      "У тебе #{Zhmykhcoins.count(Zhmykhcoins.balance(@user, @chat))}."
+    end
+
     def my_limit
       return my_free_limit if Zhmykhcoins.new_rules?
 
@@ -278,6 +282,7 @@ module Response
         "образь мене" => -> { mention_user_in(swear_phrases, @user) },
         "пошли когось" => -> { mention_user_in(fu_phrases, @chat.users.sample) },
         "баланс" => -> { balance_all },
+        "мій баланс" => -> { my_balance },
         "мій ліміт" => -> { my_limit },
         "ліміт" => -> { my_limit }
       }
@@ -286,6 +291,7 @@ module Response
     def accountant_data
       {
         "баланс" => -> { balance_all },
+        "мій баланс" => -> { my_balance },
         "мій ліміт" => -> { my_limit },
         "ліміт" => -> { my_limit }
       }

@@ -3,9 +3,10 @@ require "telegram/bot"
 # A press of an inline button under one of the bot's messages in a group
 # chat (a callback query). A duel's button (Duels::Press), and the
 # default mode's menu (Gatylnia::Menu) with its Так/Ні on a removal
-# (Gatylnia::RemovalPrompt), work without Camerton; the rest need it on. A Camerton::Menu
-# button runs its command for the presser and posts the answer as a new
-# message, and may switch the menu message to another screen. A release
+# (Gatylnia::RemovalPrompt) or a paid order (Gatylnia::OrderPrompt), work
+# without Camerton; the rest need it on. A Camerton::Menu button runs its
+# command for the presser and posts the answer as a new message, and may
+# switch the menu message to another screen. A release
 # menu button (Camerton::ReleaseMenu) does the same for its share, the
 # share only of the chat pressed in. A list page
 # button (Camerton::ListPages) edits the message to the page pressed, and
@@ -26,6 +27,7 @@ class CallbackQueryHandler
     chat = Chat.find_by(telegram_id: message.dig(:chat, :id).to_s)
     return duel(chat) if chat && Duels::Press.ours?(@query[:data])
     return removal(chat) if chat && Gatylnia::RemovalPrompt.ours?(@query[:data])
+    return order(chat) if chat && Gatylnia::OrderPrompt.ours?(@query[:data])
 
     answer
     return false unless chat && message[:message_id]
@@ -65,12 +67,22 @@ class CallbackQueryHandler
     true
   end
 
+  # The prompt loses its buttons before the AI, which takes seconds, starts.
+  def order(chat)
+    result = Gatylnia::OrderPrompt.new(chat: chat, user: presser).press(@query[:data], message_id: message[:message_id])
+    answer(result.toast)
+    edit(chat, result.html) if result.html
+    run(chat, result.command) if result.command
+    true
+  end
+
   def gatylnia_menu(chat)
     press = Gatylnia::Menu.press(@query[:data], chat: chat)
     return false unless press
 
     run(chat, press.command, personal: press.personal) if press.command
     deliver(chat, Gatylnia::RemovalPrompt.new(chat: chat, user: member(chat)).ask(press.remove)) if press.remove
+    deliver(chat, Gatylnia::OrderPrompt.new(chat: chat, user: member(chat)).ask(press.order)) if press.order
     edit(chat, Gatylnia::Menu.screen(press.screen, chat: chat)) if press.screen
     true
   end

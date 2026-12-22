@@ -95,4 +95,92 @@ RSpec.describe "Гатильня menu buttons", type: :request do
 
     expect(sent[:text]).to eq("Петро: Ти ще тут не пив каву")
   end
+
+  it "tells only the presser's own balance, naming them" do
+    create(:point, chat: chat, user: olga, amount: 40)
+    create(:point, chat: chat, user: petro, amount: 700)
+    press("gm:balance", from: olga)
+
+    expect(sent[:text]).to eq("Ольга: У тебе 40 жмихкоїнів.")
+  end
+
+  describe "a paid order" do
+    let!(:savings) { create(:point, chat: chat, user: petro, amount: 200) }
+
+    before { allow(Ai).to receive(:compose).and_return("Заходить басист у бар") }
+
+    def balance = Zhmykhcoins.balance(petro, chat)
+
+    it "asks first, then writes and charges once however often Так is pressed" do
+      press("gm:anecdote")
+      expect(sent[:text]).to eq("Петро, анекдот за 50 жмихкоїнів. Точно?")
+      expect(balance).to eq(200)
+      yes, no = sent[:reply_markup].inline_keyboard.first.map(&:callback_data)
+      prompt_id = chat.messages.assistant.last.telegram_message_id
+
+      press(yes, message_id: prompt_id)
+      expect(sent[:text]).to eq("Петро замовив анекдот за 50 жмихкоїнів:\n\nЗаходить басист у бар")
+      expect(edited).to include(message_id: prompt_id, text: "Петро: 😂 Анекдот")
+      expect(edited).not_to have_key(:reply_markup)
+
+      [ yes, no ].each do |data|
+        press(data, message_id: prompt_id)
+        expect(toast).to eq("Ця кнопка вже не діє")
+      end
+      expect(Ai).to have_received(:compose).once
+      expect(balance).to eq(150)
+    end
+
+    it "roasts somebody else for 150" do
+      press("gm:roast")
+      expect(sent[:text]).to eq("Петро, образа для когось випадкового за 150 жмихкоїнів. Точно?")
+      press("buy:roast:#{petro.id}:yes", message_id: chat.messages.assistant.last.telegram_message_id)
+
+      expect(sent[:text]).to include("@olga Заходить басист")
+      expect(balance).to eq(50)
+    end
+
+    it "costs nothing on Ні, or on anyone else's press" do
+      press("gm:anecdote")
+      prompt_id = chat.messages.assistant.last.telegram_message_id
+
+      press("buy:anecdote:#{petro.id}:yes", from: olga, message_id: prompt_id)
+      expect(toast).to eq("Це не твоє замовлення")
+      press("buy:anecdote:#{petro.id}:no", message_id: prompt_id)
+      expect(edited[:text]).to eq("Петро: Ок, не треба.")
+
+      expect(Ai).not_to have_received(:compose)
+      expect(balance).to eq(200)
+    end
+
+    it "takes no confirmation on another message, or after the mode changed" do
+      press("buy:anecdote:#{petro.id}:yes", message_id: 9999)
+      press("gm:anecdote")
+      prompt_id = chat.messages.assistant.last.telegram_message_id
+      chat.update!(mode: :accountant)
+      press("buy:anecdote:#{petro.id}:yes", message_id: prompt_id)
+
+      expect(toast).to eq("Ця кнопка вже не діє")
+      expect(balance).to eq(200)
+    end
+
+    it "refuses at once when the balance doesn't cover it" do
+      savings.update!(amount: 100)
+      press("gm:roast")
+      expect(sent[:text]).to eq("Петро: Це коштує 150 жмихкоїнів, а в тебе 100 жмихкоїнів. Спершу назбирай.")
+      expect(sent).not_to have_key(:reply_markup)
+
+      Point.delete_all
+      press("gm:anecdote")
+      expect(sent[:text]).to end_with("Точно?")
+    end
+
+    it "refuses an anecdote too under the new rules" do
+      travel_to Time.zone.local(2027, 1, 2, 12)
+      create(:point, chat: chat, user: petro, amount: -(balance - 10))
+      press("gm:anecdote")
+
+      expect(sent[:text]).to start_with("Петро: Це коштує 50 жмихкоїнів, а в тебе 10")
+    end
+  end
 end
