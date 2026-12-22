@@ -60,6 +60,7 @@ RSpec.describe Gatylnia::YearRecapBuilder do
       gato(olya, 5, 1, 9, 2)
       gato(olya, 5, 2, 9)
       gato(petro, 5, 2, 9)
+      stub_const("Gatylnia::YearRecapBuilder::MIN_FOR_CARD", 1)
 
       expect(data.dig("gatos", "total")).to eq(5)
       expect(data.dig("gatos", "top_days").first).to eq("date" => "2026-05-02", "total" => 2, "people" => 2)
@@ -150,7 +151,36 @@ RSpec.describe Gatylnia::YearRecapBuilder do
     end
   end
 
+  describe "Гатун року" do
+    it "is whoever has the most gatos" do
+      gato(olya, 5, 1, 9)
+      gato(petro, 5, 1, 9)
+      gato(petro, 5, 2, 9)
+
+      expect(data["winner_ids"]).to eq([ petro.id ])
+    end
+
+    it "is shared on a tie, and nobody without gatos" do
+      activity(:coffee, olya, 11, 1, 9)
+      expect(data["winner_ids"]).to eq([])
+
+      gato(olya, 5, 1, 9)
+      gato(petro, 5, 1, 9)
+      again = described_class.new(chat: chat, year: 2026, now: now).call
+      expect(again["winner_ids"]).to eq([ olya.id, petro.id ].sort)
+    end
+  end
+
+  it "has no row for a member with fewer than 10 gatos, coffees and sets" do
+    9.times { |day| gato(olya, 5, day + 1, 9) }
+    9.times { |day| gato(petro, 5, day + 1, 9) }
+    activity(:coffee, petro, 11, 1, 9)
+
+    expect(data["members"].pluck("user_id")).to eq([ petro.id ])
+  end
+
   it "has a row per member with their own numbers" do
+    stub_const("Gatylnia::YearRecapBuilder::MIN_FOR_CARD", 1)
     gato(olya, 5, 1, 9)
     gato(olya, 5, 2, 9)
     activity(:coffee, petro, 11, 1, 9)
@@ -158,9 +188,9 @@ RSpec.describe Gatylnia::YearRecapBuilder do
     create(:point, chat: band, user: olya, amount: 70, created_at: now - 1.day)
 
     expect(data["members"]).to eq([
-      { "user_id" => olya.id, "gatos" => 2, "gato_record" => { "date" => "2026-05-01", "total" => 1 }, "gato_streak" => 2,
+      { "user_id" => olya.id, "gatos" => 2, "gato_months" => [ 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0 ], "gato_record" => { "date" => "2026-05-01", "total" => 1 }, "gato_streak" => 2,
         "coffee" => 0, "push_ups" => 1, "points" => 70 },
-      { "user_id" => petro.id, "gatos" => 0, "gato_record" => nil, "gato_streak" => 0,
+      { "user_id" => petro.id, "gatos" => 0, "gato_months" => [ 0 ] * 12, "gato_record" => nil, "gato_streak" => 0,
         "coffee" => 1, "push_ups" => 0, "points" => 0 }
     ])
   end

@@ -28,8 +28,8 @@ RSpec.describe Gatylnia::YearRecapMessages do
     { "chat_id" => band.id, "telegram_message_id" => id, "user_id" => user.id, "total" => total, "givers" => givers, "text" => text }
   end
 
-  def member(user, gatos: 300, coffee: 98, push_ups: 2, points: 24_100)
-    { "user_id" => user.id, "gatos" => gatos, "gato_record" => { "date" => "2026-03-02", "total" => 4 }, "gato_streak" => 16,
+  def member(user, gatos: 300, coffee: 98, push_ups: 2, points: 24_100, **jokes)
+    { **jokes.stringify_keys, "user_id" => user.id, "gatos" => gatos, "gato_months" => [ 25 ] * 12, "gato_record" => { "date" => "2026-03-02", "total" => 4 }, "gato_streak" => 16,
       "coffee" => coffee, "push_ups" => push_ups, "points" => points }
   end
 
@@ -52,7 +52,12 @@ RSpec.describe Gatylnia::YearRecapMessages do
         { "code" => "gato_streak", "user_ids" => [ petro.id ], "value" => 16 },
         { "code" => "talker", "user_ids" => [ olya.id, ivan.id ], "value" => 1250 }
       ],
-      "members" => [ member(petro), member(olya), member(ivan, gatos: 1, coffee: 0, push_ups: 0) ]
+      "winner_ids" => [ petro.id ],
+      "members" => [
+        member(petro, gatos: 730, title: "Барон", roast: "Ти <живеш> там.", horoscope: "Сиди."),
+        member(olya, gatos: 250, title: "Графиня", roast: "Слабко.", horoscope: "Бігом."),
+        member(ivan, gatos: 115)
+      ]
     )
   end
 
@@ -67,7 +72,7 @@ RSpec.describe Gatylnia::YearRecapMessages do
       expect(texts.map { |text| text.lines.first.chomp }).to match([
         start_with("🚽 Гатильня-2026"), start_with("💪"), start_with("☕"), start_with("💰"),
         start_with("📈"), start_with("🥇"), start_with("📉"), start_with("🎭"), start_with("💩"),
-        start_with("🚽 <b>@olya"), start_with("🚽 <b><a"), start_with("🥁"), start_with("🏆💩")
+        start_with("🚽 <b>Іван (@ivan)"), start_with("🚽 <b>Оля (@olya)"), start_with("🥁"), start_with("🏆💩")
       ])
     end
 
@@ -136,7 +141,7 @@ RSpec.describe Gatylnia::YearRecapMessages do
         🎭 <b>Окремі відзнаки</b>
 
         🗣 Балакун року: Оля, Іван, 1 250 повідомлень (з 20 травня)
-        🔥 Найдовша серія: Петро, 16 днів поспіль
+        🔥 Найдовша серія гатінь: Петро, 16 днів поспіль
       TEXT
     end
 
@@ -156,31 +161,46 @@ RSpec.describe Gatylnia::YearRecapMessages do
       TEXT
     end
 
-    it "has a card per active member, by name, without the gato count" do
-      expect(texts[9]).to eq(<<~TEXT.chomp)
-        🚽 <b>@olya, твій 2026</b>
-        Рекорд гатінь за день: 4 (2 березня)
-        Найдовша серія: 16 днів
+    it "has a text card with the jokes per member, the fewest gatos first" do
+      expect(texts[9]).to start_with("🚽 <b>Іван (@ivan), твій 2026</b>\nГатінь: 115").and(end_with("Жмихкоїни: +24 100"))
+      expect(texts[10]).to eq(<<~TEXT.chomp)
+        🚽 <b>Оля (@olya), твій 2026</b>
+        Гатінь: 250, рекорд 4 за день (2 березня)
+        Найдовша серія гатінь: 16 днів
         Кав: 98
         Підходів: 2
         Жмихкоїни: +24 100
+        🔥 Слабко.
+        🔮 Гороскоп на 2027: Бігом.
       TEXT
-      expect(texts.join).not_to include("@ivan, твій")
     end
 
-    it "counts down to the winner" do
+    it "sends each image card before its text card, the winner's last of all" do
+      cards = parts.filter_map { |part| part["card"] }
+
+      expect(cards.map { |card| card.values_at("name", "winner") })
+        .to eq([ [ "Іван · @ivan", false ], [ "Оля · @olya", false ], [ "Петро", true ] ])
+      expect(parts.last).to eq("card" => cards.last)
+      expect(parts[parts.index("card" => cards.first) + 1]["text"]).to start_with("🚽 <b>Іван")
+      expect(cards.last).to include(
+        "recap" => "gatylnia", "telegram_id" => "555", "year" => 2026, "title" => "Барон", "gatos" => 730,
+        "gato_months" => [ 25 ] * 12, "gato_record" => 4, "gato_streak" => 16, "coffee" => 98, "push_ups" => 2, "points" => 24_100
+      )
+    end
+
+    it "announces Гатун року after a drum roll, without a ranking" do
       expect(texts.last(2)).to eq([
-        "🥁 А тепер головне. <b>Гатун року</b>\n\n3. Іван: 115\n2. Оля: 250",
-        %(🏆💩 <b>ГАТУН РОКУ 2026: <a href="tg://user?id=555">Петро</a></b>\n\n730 гатінь. Унітаз пишається тобою.)
+        "🥁 А тепер головне…",
+        %(🏆💩 <b>ГАТУН РОКУ 2026: <a href="tg://user?id=555">Петро</a></b>\n\n730 гатінь. Унітаз пишається тобою.\n\n) +
+          "🔥 Ти &lt;живеш&gt; там.\n🔮 Гороскоп на 2027: Сиди."
       ])
     end
 
-    it "shares Гатун року on a tie" do
-      full["gatos"]["ranking"] = [ row(petro, 2), row(olya, 2), row(ivan, 1) ]
+    it "shares Гатун року on a tie, a card each" do
+      full.merge!("winner_ids" => [ petro.id, olya.id ])
 
-      expect(texts.last(2)).to match([
-        end_with("\n\n3. Іван: 1"), a_string_including("Петро</a>, @olya").and(end_with("2 гатіння. Унітаз пишається вами."))
-      ])
+      expect(texts.last).to include("Петро</a>, Оля (@olya)</b>", "Унітаз пишається вами.")
+      expect(parts.last(2).map { |part| part.dig("card", "winner") }).to eq([ true, true ])
     end
 
     it "calls members by their pseudonyms, escaped" do

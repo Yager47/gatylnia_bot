@@ -77,6 +77,16 @@ RSpec.describe SendYearRecapPartJob do
       expect(delivery.reload.sent_count).to eq(1)
     end
 
+    it "draws a гатильня card with its own class" do
+      delivery.update!(parts: [ { "card" => { "recap" => "gatylnia", "name" => "Оля · @olya", "telegram_id" => "555" } } ])
+      allow_any_instance_of(Gatylnia::YearRecapCard).to receive(:write) { |_card, path| File.binwrite(path, "PNG") }
+
+      described_class.perform_now(delivery, 0)
+
+      expect(fake_telegram.sent_photos.size).to eq(1)
+      expect(chat.messages.assistant.sole.content).to eq("🖼 Картка року: Оля · @olya")
+    end
+
     it "skips a card ImageMagick can't draw and goes on" do
       allow_any_instance_of(Camerton::YearRecapCard).to receive(:write).and_raise(MiniMagick::Error, "no font")
 

@@ -58,18 +58,21 @@ RSpec.describe StartYearRecapJob do
     end
 
     before do
-      create(:entry, chat: gatylnia, user: olya)
+      allow_any_instance_of(Gatylnia::YearRecapAi).to receive(:add) do |_ai, data|
+        data["members"].each { |member| member.merge!("title" => "Барон", "roast" => "Підкол.", "horoscope" => "Прогноз.") }
+        data
+      end
+      10.times { |hours| create(:entry, chat: gatylnia, user: olya, created_at: (hours + 1).hours.ago) }
       create(:point, chat: band, user: olya, amount: 300)
     end
 
-    it "adds the other chat's жмихкоїни, without the AI" do
+    it "adds the other chat's жмихкоїни, with the гатильня's AI lines" do
       ENV["YEAR_RECAP_POINTS_CHAT_ID"] = band.telegram_id
-      expect_any_instance_of(Camerton::YearRecapAi).not_to receive(:add)
-
       described_class.perform_now(gatylnia, gatylnia, Time.current.year, "gatylnia")
 
       expect(YearRecap.sole.data.dig("points", "changes")).to eq([ { "user_id" => olya.id, "total" => 300 } ])
       expect(YearRecapDelivery.sole.parts.first["text"]).to start_with("🚽 Гатильня-")
+      expect(YearRecapDelivery.sole.parts.pluck("text")).to include(a_string_including("🔥 Підкол."))
       expect(YearRecapDelivery.sole.parts.pluck("text")).to include(a_string_including("разом із чатом «Гурт»"))
     end
 

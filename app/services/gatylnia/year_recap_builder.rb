@@ -15,6 +15,9 @@ module Gatylnia
     CATCH_UP = 10.minutes
     NIGHT = 0..5
     TOP_MESSAGES = 3
+    # A member with fewer gatos, coffees and push-up sets than this all year
+    # gets no card.
+    MIN_FOR_CARD = 10
 
     def initialize(chat:, year:, points_chats: [ chat ], now: Time.current)
       @chat = chat
@@ -36,6 +39,7 @@ module Gatylnia
         # Recorded since May 2026 only, so "most messages" needs the date.
         "messages_since" => own_messages.minimum(:created_at)&.in_time_zone&.to_date&.iso8601,
         "titles" => titles,
+        "winner_ids" => winner_ids,
         "members" => members
       }
     end
@@ -164,14 +168,20 @@ module Gatylnia
     REACTIONS_SQL = "(SELECT COALESCE(SUM(value::integer), 0) FROM jsonb_each_text(COALESCE(messages.reactions->'totals', '{}'::jsonb)))".freeze
     private_constant :REACTIONS_SQL
 
-    # A row per member who logged a gato, a coffee or a push-up set, most
-    # gatos first.
+    # Гатун року: whoever has the most gatos, or everyone tied for it.
+    def winner_ids
+      best = gatos_by_user.values.map(&:size).max
+      gatos_by_user.select { |_user_id, own| own.size == best }.keys.sort
+    end
+
+    # A row per member active enough for a card, most gatos first.
     def members
       rows = (gatos + activities.values.flatten).map(&:user_id).uniq.map do |user_id|
         own = gatos_by_user.fetch(user_id, [])
         {
           "user_id" => user_id,
           "gatos" => own.size,
+          "gato_months" => gato_months(own),
           "gato_record" => Timeline.new(timed_gatos.select { |gato| gato.user_id == user_id }).record_day&.except("user_id"),
           "gato_streak" => longest_streak(own),
           "coffee" => activity_total("coffee", user_id),
@@ -179,7 +189,14 @@ module Gatylnia
           "points" => point_rows.sum { |row| row[:user_id] == user_id ? row[:amount] : 0 }
         }
       end
-      rows.sort_by { |row| [ -row["gatos"], row["user_id"] ] }
+      rows.select { |row| row.values_at("gatos", "coffee", "push_ups").sum >= MIN_FOR_CARD }
+        .sort_by { |row| [ -row["gatos"], row["user_id"] ] }
+    end
+
+    # How many in each month: [January, ..., December].
+    def gato_months(own)
+      tally = own.map { |gato| gato.day.month }.tally
+      (1..12).map { |month| tally.fetch(month, 0) }
     end
 
     def activity_total(kind, user_id)
