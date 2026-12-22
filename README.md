@@ -137,6 +137,9 @@ else needs to run.
 | `TELEGRAM_WEBHOOK_URL` | for webhook tasks | Public URL of `/telegram/webhook` |
 | `OPENAI_API_KEY` | yes | AI replies, classifiers, voice and video note transcription |
 | `DISCOGS_TOKEN` | no | Raises the Discogs rate limit from 25 to 60 requests a minute |
+| `YEAR_RECAP_OWNER_ID` | no | Telegram user id of the one member who can post a year recap (`@<bot> підсумки року камертон\|гатильня [year]`) |
+| `YEAR_RECAP_POINTS_CHAT_ID` | no | Telegram id of another chat whose жмихкоїни also count in the гатильня recap |
+| `YEAR_RECAP_TEST_CHAT_ID`, `YEAR_RECAP_SOURCE_CHAT_ID` | no | Rehearsal of the Камертон recap: in the test chat it's built from the source chat |
 | `DATABASE_URL` | production | Postgres connection |
 | `RAILS_MAX_THREADS` | no | Puma threads (default 3) |
 

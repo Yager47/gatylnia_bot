@@ -1,11 +1,14 @@
 # Loads Faraday, whose errors are retried below (ChatMessenger sends through it).
 require "telegram/bot"
 
-# Sends one message of a year recap run (YearRecapDelivery), text or an
-# image card, then queues the next one GAP later, so the recap unfolds over
-# a few minutes.
+# Sends one message of a year recap run (YearRecapDelivery), text, an image
+# card or a forwarded message, then queues the next one GAP later, so the
+# recap unfolds over a few minutes.
 class SendYearRecapPartJob < ApplicationJob
   GAP = 25.seconds
+  # A forwarded message comes right after its caption.
+  FORWARD_GAP = 2.seconds
+  GONE = "🕳 Саме повідомлення вже зникло, а жмихкоїни лишились.".freeze
 
   queue_as :default
 
@@ -24,16 +27,35 @@ class SendYearRecapPartJob < ApplicationJob
       delivery.update!(sent_count: index + 1)
     end
 
-    self.class.set(wait: GAP).perform_later(delivery, index + 1) if sent && !delivery.finished?
+    self.class.set(wait: gap_before(delivery.parts[index + 1])).perform_later(delivery, index + 1) if sent && !delivery.finished?
   end
 
   private
 
   def send_part(chat, part)
     return send_card(chat, part["card"]) if part["card"]
+    return send_forward(chat, part["forward"]) if part["forward"]
 
     reply = chat.messages.create!(role: :assistant, content: part.fetch("text"))
     ChatMessenger.new(chat: chat).deliver(reply, parse_mode: "HTML", link_preview: false)
+  end
+
+  def gap_before(part)
+    part&.key?("forward") ? FORWARD_GAP : GAP
+  end
+
+  # A message Telegram won't forward (deleted, say) is quoted instead, so
+  # the recap goes on.
+  def send_forward(chat, forward)
+    messenger = ChatMessenger.new(chat: chat)
+    reply = chat.messages.create!(role: :assistant, content: "↪️ #{forward['text'].presence || 'Переслане повідомлення'}")
+    messenger.forward(reply, from_chat_id: forward["chat_id"], message_id: forward["message_id"])
+  rescue Telegram::Bot::Exceptions::ResponseError => e
+    raise unless e.error_code == 400
+
+    Rails.logger.warn("[SendYearRecapPartJob] Message #{forward['message_id']} not forwarded: #{e.message}")
+    reply.update!(content: forward["text"].present? ? "«#{forward['text']}»" : GONE)
+    messenger.deliver(reply, link_preview: false)
   end
 
   # A card ImageMagick can't draw is left out: the text card after it says

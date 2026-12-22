@@ -33,6 +33,8 @@ module Gatylnia
         "coffee" => activity_section("coffee"),
         "push_ups" => activity_section("push_ups"),
         "points" => points,
+        # Recorded since May 2026 only, so "most messages" needs the date.
+        "messages_since" => own_messages.minimum(:created_at)&.in_time_zone&.to_date&.iso8601,
         "titles" => titles,
         "members" => members
       }
@@ -71,6 +73,7 @@ module Gatylnia
     def points
       given = gifts.select { |gift| gift.amount.positive? }
       {
+        "chat_ids" => @points_chats.map(&:id),
         # What members gave each other, by giver: how much and when.
         "given" => Timeline.new(given.map { |gift| Timeline::Event.new(user_id: gift.giver_id, at: gift.at, amount: gift.amount) }).to_h,
         "changes" => ranked(point_rows.group_by { |row| row[:user_id] }.transform_values { |rows| rows.sum { |row| row[:amount] } }),
@@ -138,19 +141,23 @@ module Gatylnia
     # One-line titles, each with everyone tied for the best value; one with
     # nobody in the running is left out.
     def titles
-      own_messages = @chat.messages.user.where(created_at: @range).where.not(user_id: nil).group(:user_id)
+      by_member = own_messages.group(:user_id)
       {
         "night_gato" => timed_gatos.select { |gato| NIGHT.cover?(gato.at.in_time_zone.hour) }.map(&:user_id).tally,
         "gato_streak" => gatos_by_user.transform_values { |own| longest_streak(own) }.select { |_user_id, days| days > 1 },
         "gato_break" => gatos_by_user.transform_values { |own| longest_break(own) }.select { |_user_id, days| days > 1 },
-        "talker" => own_messages.count,
-        "most_reactions" => own_messages.sum(Arel.sql(REACTIONS_SQL)).transform_values(&:to_i).select { |_user_id, count| count.positive? }
+        "talker" => by_member.count,
+        "most_reactions" => by_member.sum(Arel.sql(REACTIONS_SQL)).transform_values(&:to_i).select { |_user_id, count| count.positive? }
       }.filter_map do |code, values|
         next if values.empty?
 
         best = values.values.max
         { "code" => code, "user_ids" => values.select { |_user_id, value| value == best }.keys.sort, "value" => best }
       end
+    end
+
+    def own_messages
+      @chat.messages.user.where(created_at: @range).where.not(user_id: nil)
     end
 
     # Reactions on one message (MessageReactionHandler's totals).

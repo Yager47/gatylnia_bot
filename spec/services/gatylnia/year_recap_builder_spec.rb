@@ -144,6 +144,7 @@ RSpec.describe Gatylnia::YearRecapBuilder do
       create(:message, chat: chat, user: petro, created_at: now - 1.day)
       create(:message, chat: chat, user: nil, role: :assistant, reactions: liked, created_at: now - 1.day)
 
+      expect(data["messages_since"]).to eq("2026-12-30")
       expect(title("talker")).to include("user_ids" => [ olya.id, petro.id ].sort, "value" => 1)
       expect(title("most_reactions")).to include("user_ids" => [ olya.id ], "value" => 3)
     end

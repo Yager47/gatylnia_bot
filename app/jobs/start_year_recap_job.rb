@@ -1,7 +1,6 @@
-# Builds a year recap (Camerton::YearRecapCommand) from the source chat's
-# data, has the AI write its jokes (Camerton::YearRecapAi), renders its
-# messages and starts sending them in the target chat: the same chat, or the
-# rehearsal chat. A real run (source is target) also stores the numbers
+# Builds a year recap (YearRecapCommand) from the source chat's data, renders
+# its messages and starts sending them in the target chat: the same chat, or
+# the rehearsal chat. A real run (source is target) also stores the numbers
 # (YearRecap). Safe to run twice: a second run finds the first still sending
 # and does nothing, without paying for the AI again.
 class StartYearRecapJob < ApplicationJob
@@ -9,12 +8,11 @@ class StartYearRecapJob < ApplicationJob
 
   discard_on ActiveJob::DeserializationError
 
-  def perform(target, source, year)
+  # kind: "camerton" or "gatylnia" (YearRecapCommand::KINDS).
+  def perform(target, source, year, kind)
     return if YearRecapDelivery.sending_in?(target)
 
-    data = Camerton::YearRecapBuilder.new(chat: source, year: year).call
-    Camerton::YearRecapAi.new(chat: source).add(data)
-    parts = Camerton::YearRecapMessages.new(chat: source, data: data).parts
+    data, parts = kind == "gatylnia" ? gatylnia(source, year) : camerton(source, year)
 
     # The chat row lock keeps two runs from starting at once.
     delivery = target.with_lock do
@@ -25,5 +23,22 @@ class StartYearRecapJob < ApplicationJob
     end
 
     SendYearRecapPartJob.perform_later(delivery, 0) if delivery
+  end
+
+  private
+
+  # The AI writes the jokes on the members' cards.
+  def camerton(chat, year)
+    data = Camerton::YearRecapBuilder.new(chat: chat, year: year).call
+    Camerton::YearRecapAi.new(chat: chat).add(data)
+    [ data, Camerton::YearRecapMessages.new(chat: chat, data: data).parts ]
+  end
+
+  # YEAR_RECAP_POINTS_CHAT_ID (a Telegram chat id): another chat of the same
+  # people, whose жмихкоїни count too.
+  def gatylnia(chat, year)
+    others = Chat.where(telegram_id: ENV["YEAR_RECAP_POINTS_CHAT_ID"].presence).where.not(id: chat.id).to_a
+    data = Gatylnia::YearRecapBuilder.new(chat: chat, year: year, points_chats: [ chat, *others ]).call
+    [ data, Gatylnia::YearRecapMessages.new(chat: chat, data: data).parts ]
   end
 end

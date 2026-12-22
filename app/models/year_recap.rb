@@ -1,6 +1,6 @@
 # The numbers behind the latest year recap posted in a chat
-# (Camerton::YearRecapBuilder), one row per chat and year. Every run of
-# "@bot підсумки року" builds them afresh and replaces the row.
+# (Camerton:: or Gatylnia::YearRecapBuilder), one row per chat and year.
+# Every run of "@bot підсумки року …" builds them afresh and replaces the row.
 class YearRecap < ApplicationRecord
   belongs_to :chat
 
