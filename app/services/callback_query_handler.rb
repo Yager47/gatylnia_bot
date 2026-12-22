@@ -1,8 +1,9 @@
 require "telegram/bot"
 
 # A press of an inline button under one of the bot's messages in a group
-# chat (a callback query). A duel's button (Duels::Press) works in any
-# chat; the rest need Camerton on. A Camerton::Menu
+# chat (a callback query). A duel's button (Duels::Press), and the
+# default mode's menu (Gatylnia::Menu) with its Так/Ні on a removal
+# (Gatylnia::RemovalPrompt), work without Camerton; the rest need it on. A Camerton::Menu
 # button runs its command for the presser and posts the answer as a new
 # message, and may switch the menu message to another screen. A release
 # menu button (Camerton::ReleaseMenu) does the same for its share, the
@@ -24,9 +25,12 @@ class CallbackQueryHandler
   def call
     chat = Chat.find_by(telegram_id: message.dig(:chat, :id).to_s)
     return duel(chat) if chat && Duels::Press.ours?(@query[:data])
+    return removal(chat) if chat && Gatylnia::RemovalPrompt.ours?(@query[:data])
 
     answer
-    return false unless chat&.camerton_enabled? && message[:message_id]
+    return false unless chat && message[:message_id]
+    return gatylnia_menu(chat) if Gatylnia::Menu.ours?(@query[:data])
+    return false unless chat.camerton_enabled?
 
     press = Camerton::Menu.press(@query[:data], chat: chat)
     return menu(chat, press) if press
@@ -54,6 +58,23 @@ class CallbackQueryHandler
     result.present?
   end
 
+  def removal(chat)
+    result = Gatylnia::RemovalPrompt.new(chat: chat, user: member(chat)).press(@query[:data])
+    answer(result.toast)
+    edit(chat, result.html) if result.html
+    true
+  end
+
+  def gatylnia_menu(chat)
+    press = Gatylnia::Menu.press(@query[:data], chat: chat)
+    return false unless press
+
+    run(chat, press.command, personal: press.personal) if press.command
+    deliver(chat, Gatylnia::RemovalPrompt.new(chat: chat, user: member(chat)).ask(press.remove)) if press.remove
+    edit(chat, Gatylnia::Menu.screen(press.screen, chat: chat)) if press.screen
+    true
+  end
+
   def menu(chat, press)
     run(chat, press.command) if press.command
     edit(chat, Camerton::Menu.screen(press.screen, chat: chat)) if press.screen
@@ -61,8 +82,12 @@ class CallbackQueryHandler
   end
 
   # As if the presser had typed "@bot <command>": they become a chat member.
-  def run(chat, command)
-    outcome = Response::BotCommand.new(user: member(chat), chat: chat, text: "#{BotMention.text} #{command}").call
+  # personal: puts their name before the answer, which nobody could tell
+  # otherwise with no command to see above it.
+  def run(chat, command, personal: false)
+    user = member(chat)
+    outcome = Response::BotCommand.new(user: user, chat: chat, text: "#{BotMention.text} #{command}").call
+    outcome = "#{chat.member_names.name(user)}: #{outcome}" if personal && outcome.is_a?(String)
     deliver(chat, outcome)
   end
 

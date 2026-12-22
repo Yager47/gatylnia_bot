@@ -67,16 +67,19 @@ module Response
       [ BotMention.text, "/menu", "/menu#{BotMention.text}" ].include?(@text)
     end
 
-    # Every mode, when Camerton is on: the release menu in reply to a shared
-    # release or its announcement, the main menu otherwise. Elsewhere a bare
-    # "@bot" is left to the other responders, as before the menu.
+    # The release menu in reply to a shared release or its announcement, when
+    # Camerton is on; the chat's menu (BotMenu) otherwise. Without Camerton a
+    # bare "@bot" in reply to a message is left to the other responders: it
+    # asks the AI about that message.
     def process_menu
       if @chat.camerton_enabled?
         share = Camerton::RepliedShare.find(chat: @chat, reply_to_message: @reply_to_message)
-        return share ? Camerton::ReleaseMenu.message(share) : Camerton::Menu.message
+        return Camerton::ReleaseMenu.message(share) if share
+      elsif @text == BotMention.text && @reply_to_message
+        return
       end
 
-      reply("Меню є лише в Камертоні, а він тут вимкнений.") unless @text == BotMention.text
+      BotMenu.start(@chat) || (reply("У тихому режимі меню нема.") unless @text == BotMention.text)
     end
 
     # Every mode.
