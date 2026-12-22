@@ -86,10 +86,11 @@ so production needs `ffmpeg`.
 
 `/menu` or a bare `@<bot>` ([`BotMenu`](app/services/bot_menu.rb)) opens one
 menu that fits the chat: the гатильня buttons in default mode (rock-paper-scissors,
-баланс, мій ліміт, stats, removing your last coffee or gato, and the free
-commands), Camerton's where it's on, a choice of the two when both apply, and
+мій баланс, мій ліміт, stats, removing your last coffee or gato, the free
+commands, and образь когось and анекдот for жмихкоїни), Camerton's where it's on, a choice of the two when both apply, and
 Camerton's with a 💰 Жмихкоїни button in accountant mode. A removal asks first,
-names the record's time, and only its owner can confirm. In a default-mode chat
+names the record's time, and only its owner can confirm; the paid ones ask
+"Точно?" and charge once, only who pressed. In a default-mode chat
 without Camerton, a bare `@<bot>` in reply to a message still asks the AI about it.
 
 The full command list lives in the bot itself: send `@<bot> рятуй` (or
