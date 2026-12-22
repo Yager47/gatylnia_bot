@@ -17,10 +17,8 @@ module Duels
     end
 
     def call
-      return unless Zhmykhcoins.new_rules?
-
       username, stake = parse
-      return unless stake
+      return unless stake && Duels.on?(@chat)
       return reply(USAGE) unless stake.positive? && (username || @reply_to_message)
 
       opponent = find_opponent(username)

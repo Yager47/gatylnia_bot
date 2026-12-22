@@ -82,7 +82,7 @@ module Response
     end
 
     def duel_lines
-      return [] unless Zhmykhcoins.new_rules?
+      return [] unless Duels.on?(@chat)
 
       [ command(
         "дуель 300", "камінь-ножиці-папір на 300 жмихкоїнів з кожного; переможець забирає все",

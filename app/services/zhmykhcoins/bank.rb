@@ -15,10 +15,19 @@ module Zhmykhcoins
 
     attr_reader :chats
 
+    # The chats that share a bank with chat from NEW_RULES_FROM, itself
+    # included, in the variable's order: the first one gets the weekly summary.
+    def self.sharing_with(chat)
+      ids = ENV["ZHMYKHCOINS_BANK_CHAT_IDS"].to_s.split(",").map(&:strip)
+      return [ chat ] unless ids.include?(chat.telegram_id)
+
+      Chat.where(telegram_id: ids).sort_by { |other| ids.index(other.telegram_id) }
+    end
+
     def initialize(chat)
       @chat = chat
       @new_rules = Zhmykhcoins.new_rules?
-      @chats = @new_rules ? shared_chats : [ chat ]
+      @chats = @new_rules ? self.class.sharing_with(chat) : [ chat ]
     end
 
     # Everything the balances are made of.
@@ -90,14 +99,6 @@ module Zhmykhcoins
     end
 
     private
-
-    # In the variable's order: the first one gets the weekly summary.
-    def shared_chats
-      ids = ENV["ZHMYKHCOINS_BANK_CHAT_IDS"].to_s.split(",").map(&:strip)
-      return [ @chat ] unless ids.include?(@chat.telegram_id)
-
-      Chat.where(telegram_id: ids).sort_by { |chat| ids.index(chat.telegram_id) }
-    end
 
     def unopened
       opened = points.where(reason: OPENING_REASON).select(:user_id)

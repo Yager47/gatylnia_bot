@@ -3,11 +3,12 @@ require "erb"
 module Gatylnia
   # The гатильня year recap's messages, in the order they go out, as Telegram
   # HTML: intro, push-ups, coffee, жмихкоїни with the messages that got and
-  # lost the most (forwarded), titles, gatos, an image and a
-  # text card per member, and Гатун року with their image card last. A
-  # section with nothing in it is left out. `data` is YearRecapBuilder's with
-  # YearRecapAi's lines; `chat` is the chat it was built from, whose members'
-  # names and pseudonyms are used. Four queries however long the recap is.
+  # lost the most (forwarded), titles, gatos, an image and a text card per
+  # member, Гатун року with their image card, and in 2026 the news about
+  # жмихкоїни (Zhmykhcoins::Announcement) last. A section with nothing in it
+  # is left out. `data` is YearRecapBuilder's with YearRecapAi's lines;
+  # `chat` is the chat it was built from, whose members' names and
+  # pseudonyms are used. A fixed number of queries however long the recap is.
   #
   # The gato section doesn't say how many anyone has: the cards do, from the
   # fewest up to the winner's.
@@ -57,7 +58,8 @@ module Gatylnia
         titles,
         gatos,
         *cards,
-        *gatun_of_the_year
+        *gatun_of_the_year,
+        announcement
       ].compact.map { |part| part.is_a?(Hash) ? part : { "text" => part } }
     end
 
@@ -228,7 +230,7 @@ module Gatylnia
     end
 
     # The drum roll, the winner (or everyone tied for it), and their image
-    # cards, the recap's last messages.
+    # cards.
     def gatun_of_the_year
       ids = @data.fetch("winner_ids")
       return [] if ids.empty?
@@ -244,6 +246,13 @@ module Gatylnia
         ),
         *winners.map { |member| image_card(member) }
       ]
+    end
+
+    def announcement
+      return unless Zhmykhcoins::Announcement.due?(@year)
+
+      winners = @data.fetch("winner_ids").map { |user_id| @chat.member_names.name(users.fetch(user_id)) }
+      Zhmykhcoins::Announcement.new(chat: @chat, winners: winners).part
     end
 
     def winner?(member)
