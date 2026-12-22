@@ -49,8 +49,8 @@ posts the past week's summary: each member's change, the week's top earner
 
 - Where Camerton is on too ([`MusicRewards`](app/services/zhmykhcoins/music_rewards.rb),
   [`Achievements::Payout`](app/services/achievements/payout.rb)): sharing a track
-  new to the chat pays 10, an album 20 (5 a day); scoring someone else's song 20,
-  album 50 (3 a day). Achievements pay 10–150 once per period, Серія at each
+  new to the chat pays 10, an album 20 (3 a day); scoring someone else's song 20,
+  album 50 (5 a day). Achievements pay 10–150 once per period, Серія at each
   milestone, and Найзневаженіший камертон costs 25; the announcement says how
   much. A removed review or lost achievement takes its жмихкоїни back, but never
   below zero.

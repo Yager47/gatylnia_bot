@@ -13,8 +13,8 @@ module Zhmykhcoins
   class MusicRewards
     SHARE = { "song" => 10, "album" => 20 }.freeze
     REVIEW = { "song" => 20, "album" => 50 }.freeze
-    SHARES_A_DAY = 5
-    REVIEWS_A_DAY = 3
+    SHARES_A_DAY = 3
+    REVIEWS_A_DAY = 5
 
     Due = Data.define(:amount, :reason)
 

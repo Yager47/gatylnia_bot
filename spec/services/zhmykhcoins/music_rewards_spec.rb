@@ -49,14 +49,14 @@ RSpec.describe Zhmykhcoins::MusicRewards do
     expect(earned(petro) + earned(olga)).to be_empty
   end
 
-  it "pays for the first 5 shares and 3 reviews of a Kyiv day" do
+  it "pays for the first 3 shares and 5 reviews of a Kyiv day" do
     shares = Array.new(6) { |n| share(petro, at: noon + n.minutes) }
     shares.each { |shared| review(olga, shared) }
     share(petro, at: Time.zone.local(2027, 1, 6))
     sync
 
-    expect(earned(petro)).to eq([ 10 ] * 6)
-    expect(earned(olga)).to eq([ 20 ] * 3)
+    expect(earned(petro)).to eq([ 10 ] * 4)
+    expect(earned(olga)).to eq([ 20 ] * 5)
   end
 
   it "pays 20 for scoring someone's song and 50 for an album, not for your own or without a score" do
@@ -123,6 +123,6 @@ RSpec.describe Zhmykhcoins::MusicRewards do
   end
 
   it "is explained in the help" do
-    expect(Response::Help.new(chat: chat).text).to include("новий для чату трек +10, альбом +20 (до 5 на день); оцінка чужої пісні +20, альбому +50 (до 3 на день)")
+    expect(Response::Help.new(chat: chat).text).to include("новий для чату трек +10, альбом +20 (до 3 на день); оцінка чужої пісні +20, альбому +50 (до 5 на день)")
   end
 end
