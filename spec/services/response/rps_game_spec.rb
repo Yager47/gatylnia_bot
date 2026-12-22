@@ -1,6 +1,6 @@
 require "rails_helper"
 
-RSpec.describe Response::RpsGame do
+RSpec.describe Response::RpsGame, :old_coin_rules do
   let(:chat) { create(:chat) }
   let(:user) { create(:user, chats: [ chat ]) }
 

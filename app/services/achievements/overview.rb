@@ -14,7 +14,7 @@ module Achievements
 
     def text
       earners = @chat.achievements.active.where(code: @rules.map(&:code)).group(:code).distinct.count(:user_id)
-      members = @chat.chat_users.count
+      members = @chat.users.count
 
       lines = @rules.map do |rule|
         earned = earners.fetch(rule.code, 0)

@@ -195,7 +195,7 @@ module Response
     # Three queries no matter how many users the chat has: one grouped count,
     # one to load the users who have entries, one for their pseudonyms.
     def calculate_entries(range)
-      counts = @chat.entries.where(created_at: range).group(:user_id).count
+      counts = @chat.entries.where(created_at: range).joins(:user).merge(User.not_ignored).group(:user_id).count
       users = User.where(id: counts.keys).index_by(&:id)
 
       counts.sort_by { |_user_id, count| -count }
@@ -230,22 +230,33 @@ module Response
       phrases.map { |phrase| "@#{user.username} #{phrase}" }
     end
 
-    # Three queries however many members the chat has: one grouped SUM, one
-    # to load the members, one for pseudonyms. Members without points show 0.
+    # A fixed number of queries however many members the chat has. Members
+    # without points show 0.
     def balance_all
-      totals = @chat.points.group(:user_id).sum(:amount)
+      bank = Zhmykhcoins::Bank.new(@chat)
+      totals = bank.balances
       lines = @chat.users
                    .map { |user| [ @chat.member_names.name(user), totals.fetch(user.id, 0) ] }
                    .sort_by { |name, balance| [ -balance, name ] }
 
-      "Баланс жмихкоїнів у чаті: \n" + lines.map { |name, balance| "\n#{name}: #{balance}" }.join
+      others = (bank.chats - [ @chat ]).map { |chat| "«#{chat.title}»" }
+      header = others.any? ? "Баланс жмихкоїнів, спільний із чатом #{others.join(', ')}:" : "Баланс жмихкоїнів у чаті:"
+      "#{header} \n" + lines.map { |name, balance| "\n#{name}: #{balance}" }.join
     end
 
     def my_limit
+      return my_free_limit if Zhmykhcoins.new_rules?
+
       left = Reply.left_today(@user, @chat)
       return Reply::BUDGET_GONE if left.zero?
 
       "Сьогодні можеш вʼєбать ще #{Zhmykhcoins.count(left)} з пʼятихатки"
+    end
+
+    def my_free_limit
+      bank = Zhmykhcoins::Bank.new(@chat)
+      "Сьогодні можеш дати ще #{Zhmykhcoins.count(Zhmykhcoins::Transfer.free_left(@user, bank))} безкоштовно, " \
+        "далі зі своєї кишені, там #{bank.balance(@user)}"
     end
 
     def data

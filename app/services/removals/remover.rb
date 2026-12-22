@@ -15,6 +15,7 @@ module Removals
       return "Ти ще тут не пив каву" unless last_coffee
 
       last_coffee.destroy!
+      Zhmykhcoins::Bank.new(@chat).cover_debt(@user)
       "Видалив твою останню каву. Сьогодні: #{coffee_today}"
     end
 

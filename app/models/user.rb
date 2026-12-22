@@ -18,6 +18,11 @@ class User < ApplicationRecord
 
   validates :telegram_id, presence: true
 
+  # Leaves out the accounts in IGNORED_USER_IDS (Telegram user ids, separated
+  # by commas): people who aren't really in the group. Chat#users goes by it;
+  # the year recap counts them all the same.
+  scope :not_ignored, -> { where.not(telegram_id: ENV["IGNORED_USER_IDS"].to_s.split(",").map(&:strip)) }
+
   def name
     [ first_name, last_name ].compact.join(" ")
   end

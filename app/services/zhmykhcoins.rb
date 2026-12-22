@@ -1,7 +1,15 @@
 # The chat's points go by "жмихкоїни" in replies. They're stored as plain
 # integers in Point#amount; this only names them.
 module Zhmykhcoins
+  # When the new rules start: see Bank and Transfer. The old ones (each chat
+  # apart, 500 a day to give) can be deleted after that.
+  NEW_RULES_FROM = Time.find_zone!("Europe/Kyiv").local(2027, 1, 1)
+
   module_function
+
+  def new_rules?
+    Time.current >= NEW_RULES_FROM
+  end
 
   # 1 => "1 жмихкоїн", 3 => "3 жмихкоїни", 5 or 11 => "5 жмихкоїнів".
   # signed: true writes gains as "+50".
@@ -11,18 +19,13 @@ module Zhmykhcoins
   end
 
   def balance(user, chat)
-    chat.points.where(user: user).sum(:amount)
+    Bank.new(chat).balance(user)
   end
 
   # Takes fee from the user's balance in chat as a Point, or returns nil when
-  # the balance doesn't cover it: purchases never go below zero. Locks the
-  # user's row so two purchases at once can't both pass the check.
+  # the balance doesn't cover it: purchases never go below zero.
   def spend(user, chat, fee, reason:)
-    user.with_lock do
-      next if balance(user, chat) < fee
-
-      user.points.create!(chat: chat, amount: -fee, reason: reason)
-    end
+    Bank.new(chat).spend(user, fee, reason: reason)
   end
 
   def affordable?(user, chat, fee)

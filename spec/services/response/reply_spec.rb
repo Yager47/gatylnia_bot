@@ -1,6 +1,6 @@
 require "rails_helper"
 
-RSpec.describe Response::Reply do
+RSpec.describe Response::Reply, :old_coin_rules do
   let(:chat) { create(:chat) }
   let(:giver) { create(:user, chats: [ chat ]) }
   let(:receiver) { create(:user, telegram_id: "777", first_name: "Ольга", last_name: nil, chats: [ chat ]) }

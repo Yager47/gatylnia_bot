@@ -1,6 +1,6 @@
 require "rails_helper"
 
-RSpec.describe DefaultHandler do
+RSpec.describe DefaultHandler, :old_coin_rules do
   # Through the dispatcher, so the chat and user get created like in production.
   def dispatch(update)
     TelegramUpdates::Dispatcher.new(update.deep_stringify_keys).call
