@@ -140,6 +140,7 @@ RSpec.describe Camerton::YearRecapMessages do
       expect(texts[9]).to eq(<<~HTML.strip)
         🎧 @olya — твій 2026
         Оцінок: 22, середня 7.4
+
         💚 Найбільше зайшло: #{song_link} — 10
         <i>«каже, що &lt;шедевр&gt;»</i>
         💔 Найменше зайшло: <a href="#{imported.url}">🎵 Low — Words</a> — 1
@@ -149,13 +150,15 @@ RSpec.describe Camerton::YearRecapMessages do
         🏆 Ачівок: 92, найрідкісніша — «Пісенний Пожирач»
         🔄 Найбільше передумування: #{album_link} 5 → 1
         🎛 Найкращий твій реліз: #{song_link} — 10 від інших
+
         🔥 Ти слухаєш &lt;попсу&gt;.
+
         🔮 Гороскоп на 2027: Зірки радять Burial.
       HTML
     end
 
     it "leaves out the lines a member has nothing for" do
-      expect(texts[10]).to eq("🎧 @petro — твій 2026\nОцінок: 1, середня 6\n💚 Найбільше зайшло: #{album_link} — 6")
+      expect(texts[10]).to eq("🎧 @petro — твій 2026\nОцінок: 1, середня 6\n\n💚 Найбільше зайшло: #{album_link} — 6")
     end
 
     it "mentions a member without a username by a link, by pseudonym if they have one" do

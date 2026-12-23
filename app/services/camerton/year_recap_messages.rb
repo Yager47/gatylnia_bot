@@ -110,10 +110,21 @@ module Camerton
       }
     end
 
+    # Blocks with an empty line between; one with nothing in it is left out.
     def card(member)
       [
-        "🎧 #{mention(member['user_id'])} — твій #{@year}",
-        "Оцінок: #{member['scores']}, середня #{Formatting.score(member['average'])}",
+        [
+          "🎧 #{mention(member['user_id'])} — твій #{@year}",
+          "Оцінок: #{member['scores']}, середня #{Formatting.score(member['average'])}"
+        ],
+        highlights(member),
+        [ ("🔥 #{escape(member['roast'])}" if member["roast"]) ],
+        [ ("🔮 Гороскоп на #{@year + 1}: #{escape(member['horoscope'])}" if member["horoscope"]) ]
+      ].map(&:compact).reject(&:empty?).map { |lines| lines.join("\n") }.join("\n\n")
+    end
+
+    def highlights(member)
+      [
         *review_lines("💚 Найбільше зайшло", member["favourite"]),
         *review_lines("💔 Найменше зайшло", member["hated"]),
         artist_line(member["top_artist"]),
@@ -121,10 +132,8 @@ module Camerton
         streak_line(member["longest_streak"]),
         achievements_line(member["achievements"]),
         change_line(member["change_of_mind"]),
-        best_share_line(member["best_share"]),
-        ("🔥 #{escape(member['roast'])}" if member["roast"]),
-        ("🔮 Гороскоп на #{@year + 1}: #{escape(member['horoscope'])}" if member["horoscope"])
-      ].compact.join("\n")
+        best_share_line(member["best_share"])
+      ]
     end
 
     def review_lines(label, review)
