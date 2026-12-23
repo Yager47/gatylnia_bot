@@ -178,7 +178,7 @@ else needs to run.
 | `OPENAI_API_KEY` | yes | AI replies, classifiers, voice and video note transcription |
 | `DISCOGS_TOKEN` | no | Raises the Discogs rate limit from 25 to 60 requests a minute |
 | `YEAR_RECAP_OWNER_ID` | no | Telegram user id of the one member who can post a year recap (`@<bot> підсумки року камертон\|гатильня [year]`) |
-| `YEAR_RECAP_POINTS_CHAT_ID` | no | Telegram id of another chat whose жмихкоїни also count in the гатильня recap |
+| `YEAR_RECAP_POINTS_CHAT_ID` | no | Telegram id of another chat whose жмихкоїни and laughs (the five funniest messages, [`Gatylnia::Laughter`](app/services/gatylnia/laughter.rb)) also count in the гатильня recap |
 | `IGNORED_USER_IDS` | no | Telegram user ids, separated by commas, left out of balances, the 2027 starting жмихкоїни, `гатуни за …`, random picks and achievement percentages; the year recap still counts them |
 | `ZHMYKHCOINS_BANK_CHAT_IDS` | no | Telegram ids, separated by commas, of the chats that share one жмихкоїни bank from January 1, 2027; the first one gets the weekly summary |
 | `YEAR_RECAP_TEST_CHAT_ID`, `YEAR_RECAP_SOURCE_CHAT_ID` | no | Rehearsal of the Камертон recap: in the test chat it's built from the source chat |

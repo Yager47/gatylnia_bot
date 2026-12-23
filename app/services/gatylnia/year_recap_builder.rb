@@ -4,8 +4,9 @@ module Gatylnia
   # extra titles and a row per member. Ids only, no names.
   #
   # The year is the Kyiv calendar year up to `now`. Жмихкоїни are added up
-  # over points_chats: the same people also give them in another chat.
-  # Everything else is the chat's own.
+  # over points_chats: the same people also give them in another chat, and laugh
+  # there, so the funniest messages come from all of them too. Everything
+  # else is the chat's own.
   #
   # A fixed number of queries: the year's rows (a few thousand at most) are
   # loaded once and counted here.
@@ -15,6 +16,7 @@ module Gatylnia
     CATCH_UP = 10.minutes
     NIGHT = 0..5
     TOP_MESSAGES = 3
+    FUNNIEST = 5
     # A member with fewer gatos, coffees and push-up sets than this all year
     # gets no card.
     MIN_FOR_CARD = 10
@@ -39,6 +41,8 @@ module Gatylnia
         # Recorded since May 2026 only, so "most messages" needs the date.
         "messages_since" => own_messages.minimum(:created_at)&.in_time_zone&.to_date&.iso8601,
         "titles" => titles,
+        "funniest" => laughter.top(FUNNIEST),
+        "funniest_since" => laughter.since,
         "winner_ids" => winner_ids,
         "members" => members
       }
@@ -140,6 +144,10 @@ module Gatylnia
     # The furthest from zero first; on a tie, the one more members agreed on.
     def message_order(row)
       [ -row["total"].abs, -row["givers"], row["chat_id"], row["telegram_message_id"] ]
+    end
+
+    def laughter
+      @laughter ||= Laughter.new(chats: @points_chats, range: @range)
     end
 
     # One-line titles, each with everyone tied for the best value; one with

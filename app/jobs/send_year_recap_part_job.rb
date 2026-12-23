@@ -8,7 +8,6 @@ class SendYearRecapPartJob < ApplicationJob
   GAP = 25.seconds
   # A forwarded message comes right after its caption.
   FORWARD_GAP = 2.seconds
-  GONE = "🕳 Саме повідомлення вже зникло, а жмихкоїни лишились.".freeze
 
   queue_as :default
 
@@ -54,7 +53,7 @@ class SendYearRecapPartJob < ApplicationJob
     raise unless e.error_code == 400
 
     Rails.logger.warn("[SendYearRecapPartJob] Message #{forward['message_id']} not forwarded: #{e.message}")
-    reply.update!(content: forward["text"].present? ? "«#{forward['text']}»" : GONE)
+    reply.update!(content: forward["text"].present? ? "«#{forward['text']}»" : forward["gone"])
     messenger.deliver(reply, link_preview: false)
   end
 

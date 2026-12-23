@@ -131,12 +131,32 @@ RSpec.describe Gatylnia::YearRecapMessages do
 
       expect(parts[from, 6]).to eq([
         { "text" => "📈 <b>Топ-2 повідомлення року</b>\n\n🥈 Оля, +900 від 1 людини" },
-        { "forward" => { "chat_id" => band.telegram_id, "message_id" => 12, "text" => nil } },
+        { "forward" => { "chat_id" => band.telegram_id, "message_id" => 12, "text" => nil, "gone" => described_class::POINTS_LEFT } },
         { "text" => "🥇 Петро, +1 400 від 3 людей" },
-        { "forward" => { "chat_id" => band.telegram_id, "message_id" => 11, "text" => "жарт" } },
+        { "forward" => { "chat_id" => band.telegram_id, "message_id" => 11, "text" => "жарт", "gone" => described_class::POINTS_LEFT } },
         { "text" => "📉 <b>Антитоп-1</b>\n\n1. Іван, -250 від 2 людей" },
-        { "forward" => { "chat_id" => band.telegram_id, "message_id" => 13, "text" => "жарт" } }
+        { "forward" => { "chat_id" => band.telegram_id, "message_id" => 13, "text" => "жарт", "gone" => described_class::POINTS_LEFT } }
       ])
+    end
+
+    it "forwards the funniest messages, the best last" do
+      full["funniest_since"] = "2026-05-17"
+      full["funniest"] = [
+        { "chat_id" => band.id, "messages" => [ { "telegram_message_id" => 20, "text" => "я лох" }, { "telegram_message_id" => 21, "text" => "жарт" } ], "user_id" => petro.id, "author_name" => nil,
+          "laughs" => [ { "user_id" => olya.id, "text" => "ахахахах" }, { "user_id" => ivan.id, "text" => "хаха" } ] },
+        { "chat_id" => band.id, "messages" => [ { "telegram_message_id" => 22, "text" => nil } ], "user_id" => nil, "author_name" => "Гість <3",
+          "laughs" => [ { "user_id" => ivan.id, "text" => "ах" * 80 } ] }
+      ]
+      at = parts.index { |part| part["text"].to_s.start_with?("😂") }
+
+      expect(parts[at, 5]).to eq([
+        { "text" => "😂 <b>Топ-2 найсмішніших повідомлень року</b> (з 17 травня)\n\n2. Гість &lt;3" },
+        { "forward" => { "chat_id" => band.telegram_id, "message_id" => 22, "text" => nil, "gone" => described_class::LAUGHS_LEFT } },
+        { "text" => "1. Петро" },
+        { "forward" => { "chat_id" => band.telegram_id, "message_id" => 20, "text" => "я лох", "gone" => described_class::LAUGHS_LEFT } },
+        { "forward" => { "chat_id" => band.telegram_id, "message_id" => 21, "text" => "жарт", "gone" => described_class::LAUGHS_LEFT } }
+      ])
+      expect(parts[at - 1]["text"]).to start_with("🎭")
     end
 
     it "writes the titles, a tie shared" do

@@ -99,7 +99,7 @@ RSpec.describe SendYearRecapPartJob do
   end
 
   describe "a forwarded message" do
-    let(:forward) { { "chat_id" => "-1009999999999", "message_id" => 55, "text" => "жарт <3" } }
+    let(:forward) { { "chat_id" => "-1009999999999", "message_id" => 55, "text" => "жарт <3", "gone" => "🕳 зникло" } }
     let(:delivery) do
       YearRecapDelivery.create!(chat: chat, year: 2026, parts: [ { "text" => "підпис" }, { "forward" => forward }, { "text" => "далі" } ])
     end
@@ -145,7 +145,7 @@ RSpec.describe SendYearRecapPartJob do
 
       described_class.perform_now(delivery, 1)
 
-      expect(fake_telegram.sent_messages.sole[:text]).to eq(SendYearRecapPartJob::GONE)
+      expect(fake_telegram.sent_messages.sole[:text]).to eq("🕳 зникло")
     end
 
     it "isn't replaced when Telegram is just refusing for now" do
