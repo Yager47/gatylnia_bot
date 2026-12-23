@@ -42,6 +42,7 @@ class MessageRecorder
 
     {
       telegram_message_id: parent[:message_id],
+      user_telegram_id: parent.dig(:from, :id)&.to_s,
       user_name: reply_author_name(parent),
       content: parent[:text] || parent[:caption]
     }.compact

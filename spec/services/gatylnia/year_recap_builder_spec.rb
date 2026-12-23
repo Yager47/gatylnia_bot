@@ -195,6 +195,16 @@ RSpec.describe Gatylnia::YearRecapBuilder do
     ])
   end
 
+  it "finds the funniest messages in both chats" do
+    [ chat, band ].each do |place|
+      joke = create(:message, chat: place, user: petro, created_at: now - 1.day)
+      create(:message, chat: place, user: olya, content: "ахахах", reply_to: joke, created_at: now - 1.day)
+    end
+
+    expect(data["funniest"].map { |row| row["chat_id"] }).to contain_exactly(chat.id, band.id)
+    expect(data["funniest_since"]).to eq((now - 1.day).to_date.iso8601)
+  end
+
   it "runs the same number of queries however much there is" do
     count = lambda do
       queries = 0
@@ -205,8 +215,17 @@ RSpec.describe Gatylnia::YearRecapBuilder do
       queries
     end
     gato(olya, 5, 1, 9)
+    joke = create(:message, chat: band, user: petro, telegram_message_id: 500, created_at: now - 1.day)
     gift(olya, create(:message, chat: chat, user: petro), 100, at: now - 1.day)
+    create(:message, chat: band, user: olya, telegram_message_id: 501, content: "ахахах", created_at: now - 1.day)
+    create(:message, chat: band, user: olya, telegram_message_id: 502, content: "хахаха", reply_to: joke, created_at: now - 1.day)
     before = count.call
+
+    3.times do |index|
+      another = create(:message, chat: band, user: petro, telegram_message_id: 600 + (index * 10), created_at: now - 1.day)
+      create(:message, chat: band, user: olya, telegram_message_id: 601 + (index * 10), content: "ахахах", created_at: now - 1.day)
+      create(:message, chat: band, user: olya, telegram_message_id: 602 + (index * 10), content: "ахахах", reply_to: another, created_at: now - 1.day)
+    end
 
     create_list(:user, 3).each_with_index do |user, index|
       gato(user, 6, index + 1, 9)

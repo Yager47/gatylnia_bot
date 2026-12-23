@@ -3,8 +3,8 @@ require "erb"
 module Gatylnia
   # The гатильня year recap's messages, in the order they go out, as Telegram
   # HTML: intro, push-ups, coffee, жмихкоїни with the messages that got and
-  # lost the most (forwarded), titles, gatos, an image and a text card per
-  # member, Гатун року with their image card, and in 2026 the news about
+  # lost the most (forwarded), titles, the funniest messages (forwarded),
+  # gatos, an image and a text card per member, Гатун року with their image card, and in 2026 the news about
   # жмихкоїни (Zhmykhcoins::Announcement) last. A section with nothing in it
   # is left out. `data` is YearRecapBuilder's with YearRecapAi's lines;
   # `chat` is the chat it was built from, whose members' names and
@@ -18,6 +18,9 @@ module Gatylnia
     MONTHS_OF = TelegramExport::HtmlParser::MONTHS
     WEEKDAYS = %w[понеділок вівторок середа четвер пʼятниця субота неділя].freeze
     MEDALS = %w[🥇 🥈 🥉].freeze
+    # What's left of a forwarded message that was deleted and had no text.
+    POINTS_LEFT = "🕳 Саме повідомлення вже зникло, а жмихкоїни лишились.".freeze
+    LAUGHS_LEFT = "🕳 Саме повідомлення вже зникло, а сміх лишився.".freeze
     # Of a deleted message quoted instead of forwarded.
     QUOTE_LIMIT = 1000
 
@@ -46,7 +49,7 @@ module Gatylnia
     end
 
     # [{ "text" => html } { "card" => YearRecapCard's hash } or
-    # { "forward" => { chat_id, message_id, text } }, ...], ready for YearRecapDelivery#parts.
+    # { "forward" => { chat_id, message_id, text, gone } }, ...], ready for YearRecapDelivery#parts.
     def parts
       [
         "🚽 Гатильня-#{@year}: підсумки року. Сідайте зручніше, ви це вмієте.",
@@ -56,6 +59,7 @@ module Gatylnia
         *pointed_messages("top_messages", "📈 <b>Топ-%d повідомлення року</b>") { |index| MEDALS.fetch(index) },
         *pointed_messages("bottom_messages", "📉 <b>Антитоп-%d</b>") { |index| "#{index + 1}." },
         titles,
+        *funniest,
         gatos,
         *cards,
         *gatun_of_the_year,
@@ -136,16 +140,31 @@ module Gatylnia
       rows.each_with_index.to_a.reverse.flat_map do |row, index|
         caption = "#{yield(index)} #{name(row['user_id'])}, #{signed(row['total'])} від #{count(row['givers'], 'людини', 'людей', 'людей')}"
         caption = "#{format(heading, rows.size)}\n\n#{caption}" if index == rows.size - 1
-        [ caption, forward(row) ]
+        [ caption, forward(row, gone: POINTS_LEFT) ]
       end
     end
 
-    def forward(row)
+    # Like pointed_messages; a run of messages is forwarded whole.
+    def funniest
+      rows = @data.fetch("funniest")
+      rows.each_with_index.to_a.reverse.flat_map do |row, index|
+        heading = "😂 <b>Топ-#{rows.size} найсмішніших повідомлень року</b>#{since(@data['funniest_since'])}" if index == rows.size - 1
+        [ blocks([ heading ], [ "#{index + 1}. #{author(row)}" ]), *row["messages"].map { |message| forward({ **message, "chat_id" => row["chat_id"] }, gone: LAUGHS_LEFT) } ]
+      end
+    end
+
+    # A member, or the name Telegram showed for someone the bot can't tell.
+    def author(row)
+      row["user_id"] ? name(row["user_id"]) : escape(row["author_name"] || "Хтось")
+    end
+
+    def forward(row, gone:)
       {
         "forward" => {
           "chat_id" => telegram_chat_ids.fetch(row["chat_id"]),
           "message_id" => row["telegram_message_id"],
-          "text" => row["text"]&.truncate(QUOTE_LIMIT)
+          "text" => row["text"]&.truncate(QUOTE_LIMIT),
+          "gone" => gone
         }
       }
     end
