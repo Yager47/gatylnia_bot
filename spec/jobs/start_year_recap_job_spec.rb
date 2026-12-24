@@ -36,6 +36,17 @@ RSpec.describe StartYearRecapJob do
     expect(YearRecap.count).to eq(0)
   end
 
+  it "keeps the discussions saved ahead, and shows them in a rehearsal too" do
+    discussion = { "place" => 1, "topic" => "Матриця", "started_at" => "2026-03-03T10:00", "messages" => 54, "agreement" => 10, "summary" => "Коротко." }
+    YearRecap.record!(chat, Time.current.year, { "discussions" => [ discussion ] })
+
+    described_class.perform_now(test_chat, chat, Time.current.year, "camerton")
+    described_class.perform_now(chat, chat, Time.current.year, "camerton")
+
+    expect(YearRecap.sole.data).to include("discussions" => [ discussion ], "totals" => a_kind_of(Hash))
+    expect(YearRecapDelivery.all.map { |delivery| delivery.parts.pluck("text").compact.grep(/Матриця/).size }).to eq([ 1, 1 ])
+  end
+
   it "does nothing while a run is still sending in the chat, the AI included" do
     described_class.perform_now(chat, chat, Time.current.year, "camerton")
     expect_any_instance_of(Camerton::YearRecapAi).not_to receive(:add)

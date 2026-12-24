@@ -38,9 +38,30 @@ module Gatylnia
       text.to_s.scan(WORD).select { |word| LETTERS.match?(word) && LAUGH.match?(word) }.join.downcase.presence
     end
 
-    def initialize(chats:, range:)
+    # The funniest rows first: how many laughed decides, then how long their
+    # laughs are together, then the earlier one. Only the funniest of each conversation, so one
+    # scene doesn't take several places.
+    def self.best(rows, limit)
+      ranked = rows.sort_by { |row| [ -row["laughs"].size, -row["letters"], row["at"], row["chat_id"], row["messages"].last["telegram_message_id"].to_i ] }
+      ranked.each_with_object([]) do |row, best|
+        break best if best.size == limit
+
+        best << row if best.none? { |better| same_conversation?(row, better) }
+      end
+    end
+
+    def self.same_conversation?(row, other)
+      row["chat_id"] == other["chat_id"] && (Time.iso8601(row["at"]) - Time.iso8601(other["at"])).abs <= CONVERSATION
+    end
+    private_class_method :same_conversation?
+
+    # reposted: a pattern of messages another bot answers with a message of
+    # its own (a video link, say). Bots don't see each other's messages, so
+    # a laugh right after that answer counts for the message before it.
+    def initialize(chats:, range:, reposted: nil)
       @chats = chats
       @range = range
+      @reposted = reposted
     end
 
     # The day of the first laugh counted, or nil.
@@ -48,33 +69,17 @@ module Gatylnia
       messages.map(&:created_at).min&.in_time_zone&.to_date&.iso8601
     end
 
-    # Plain JSON, the funniest first: how many laughed decides, then how long
-    # their laughs are together. Only the funniest of each conversation, so
-    # one scene doesn't take several places. "messages" has more than one for a run,
-    # oldest first. user_id is nil when the bot doesn't know the author.
+    # The best rows as plain JSON, without "at".
     def top(limit)
-      ranked = found.sort_by { |row| [ -row["laughs"].size, -row["letters"], row["chat_id"], row["messages"].last["telegram_message_id"] ] }
-      ranked.each_with_object([]) do |row, best|
-        break best if best.size == limit
-
-        best << row if best.none? { |better| same_conversation?(row, better) }
-      end.map { |row| row.except("at") }
+      self.class.best(rows, limit).map { |row| row.except("at") }
     end
 
-    private
-
-    def same_conversation?(row, other)
-      row["chat_id"] == other["chat_id"] && (row["at"] - other["at"]).abs <= CONVERSATION
-    end
-
-    # What was laughed at. at: when it was sent, or first laughed at if it
-    # wasn't recorded. messages: [[Telegram id, text], ...], oldest
-    # first. author: a User id, or nil.
-    Target = Data.define(:chat_id, :at, :messages, :author, :author_name, :bot) do
-      def key = [ chat_id, messages.last.first ]
-    end
-
-    def found
+    # Everything laughed at, as plain JSON. "messages" has more than one for
+    # a run, oldest first. user_id is nil when the bot doesn't know the
+    # author. "at" is when it was sent, or first laughed at if it wasn't
+    # recorded; "media" (MessageRecorder::MEDIA) is there only then, and only
+    # if it was one.
+    def rows
       messages.filter_map { |message| [ target(message), message ] if target(message) }
         .group_by { |target, _message| target.key }
         .filter_map do |_key, pairs|
@@ -82,13 +87,23 @@ module Gatylnia
           laughs = laughs_at(target, pairs.map(&:last))
           next if target.bot || laughs.empty?
 
+          media = target.media ? { "media" => target.media } : {}
           {
-            "chat_id" => target.chat_id, "at" => target.at, "user_id" => target.author, "author_name" => target.author_name,
-            "messages" => target.messages.map { |id, text| { "telegram_message_id" => id, "text" => text } },
+            "chat_id" => target.chat_id, "at" => target.at.iso8601, "user_id" => target.author, "author_name" => target.author_name,
+            "messages" => target.messages.map { |id, text| { "telegram_message_id" => id, "text" => text, **media } },
             "letters" => laughs.sum(&:length),
             "laughs" => laughs.map { |laugh| { "user_id" => laugh.user_id, "text" => laugh.text } }
           }
         end
+    end
+
+    private
+
+    # What was laughed at. at: when it was sent, or first laughed at if it
+    # wasn't recorded. messages: [[Telegram id, text], ...], oldest
+    # first. author: a User id, or nil. media: see #rows.
+    Target = Data.define(:chat_id, :at, :messages, :author, :author_name, :bot, :media) do
+      def key = [ chat_id, messages.last.first ]
     end
 
     # Everyone's longest, the longest first; never the author's own.
@@ -125,7 +140,7 @@ module Gatylnia
 
       meant = run ? funny_in(run_up_to(message)) : [ message ]
       Target.new(chat_id: message.chat_id, at: message.created_at, messages: meant.map { |one| [ one.telegram_message_id, one.content ] }, author: message.user_id,
-        author_name: nil, bot: message.assistant?)
+        author_name: nil, bot: message.assistant?, media: nil)
     end
 
     def funny_in(run)
@@ -156,7 +171,7 @@ module Gatylnia
     def unrecorded(message)
       snapshot = message.reply_snapshot
       Target.new(chat_id: message.chat_id, at: message.created_at, messages: [ [ snapshot["telegram_message_id"], snapshot["content"] ] ], author: author_of(snapshot),
-        author_name: snapshot["user_name"], bot: false)
+        author_name: snapshot["user_name"], bot: false, media: snapshot["media"])
     end
 
     # Older snapshots have only the name Telegram showed; two members with
@@ -174,10 +189,15 @@ module Gatylnia
     # Telegram numbers a supergroup's messages one by one, so a missing
     # number means a message the bot didn't record.
     def previous_to(message)
-      previous = before_laughs[[ message.chat_id, message.telegram_message_id - 1 ]]
+      previous = before_laughs[[ message.chat_id, message.telegram_message_id - 1 ]] || reposted_before(message)
       return if previous.nil? || message.created_at - previous.created_at > SOON
 
       previous unless previous.user_id == message.user_id
+    end
+
+    def reposted_before(message)
+      previous = before_laughs[[ message.chat_id, message.telegram_message_id - 2 ]]
+      previous if previous && @reposted&.match?(previous.content)
     end
 
     def before_laughs

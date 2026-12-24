@@ -41,6 +41,28 @@ RSpec.describe Camerton::YearRecapBuilder do
     expect(data).to include("year" => 2026, "built_at" => now.iso8601)
   end
 
+  describe "what's prepared ahead" do
+    let(:discussions) { [ { "place" => 1, "topic" => "Матриця" } ] }
+    let(:earlier) do
+      { "funniest" => [ { "chat_id" => chat.id, "at" => "2026-03-08T12:00:00+02:00", "user_id" => olya.id, "author_name" => nil,
+                          "messages" => [ { "text" => "жарт" } ], "letters" => 6, "laughs" => [ { "user_id" => petro.id, "text" => "ахахах" } ] } ] }
+    end
+
+    it "takes the saved discussions and earlier laughs, and keeps them for the next run" do
+      YearRecap.record!(chat, 2026, { "discussions" => discussions, "earlier" => earlier, "totals" => "old" })
+
+      expect(data).to include("discussions" => discussions, "earlier" => earlier, "funniest" => earlier["funniest"], "clips" => [])
+      expect(data["totals"]).to include("shares" => 0)
+    end
+
+    it "takes nothing from another year or chat" do
+      YearRecap.record!(chat, 2025, { "discussions" => discussions })
+      YearRecap.record!(create(:chat), 2026, { "discussions" => discussions })
+
+      expect(data).not_to include("discussions", "earlier")
+    end
+  end
+
   describe "the year" do
     it "counts only reviews first sent in the year, in Kyiv time, up to now" do
       review(release, by: olya, score: 8, at: Time.zone.local(2026, 1, 1, 0, 30))

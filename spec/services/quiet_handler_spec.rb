@@ -64,6 +64,14 @@ RSpec.describe QuietHandler do
     expect(chat.reload).to be_default
   end
 
+  it "only records a video note: no reply, no transcription" do
+    dispatch(message_update(text: nil, message_id: 88, video_note: { file_id: "file-1", duration: 10, length: 400 }))
+
+    expect(Message.sole).to have_attributes(telegram_message_id: 88, content: "Петро Тест записав відео 10s.")
+    expect(HandleVideoNoteJob).not_to have_been_enqueued
+    expect(sent_texts).to be_empty
+  end
+
   it "ignores edits" do
     dispatch(edited_message_update(text: "@test_bot камертон: увімкни"))
 

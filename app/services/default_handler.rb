@@ -82,7 +82,7 @@ class DefaultHandler < ChatModeHandler
     return Response::STOP if @message[:edit_date].present?
 
     video_note = @message[:video_note]
-    message = record_message(content: Video::NoteAnalyzer.build_description(user, video_note[:duration], nil))
+    message = record_video_note
     HandleVideoNoteJob.perform_later(
       message, file_id: video_note[:file_id], duration: video_note[:duration], sent_at: Time.zone.at(@message[:date])
     )

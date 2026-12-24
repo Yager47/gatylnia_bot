@@ -5,6 +5,8 @@ class QuietHandler < ChatModeHandler
 
   def handle
     return if @message[:edit_date].present?
+    # For the year recap's funniest messages (Gatylnia::Laughter).
+    return record_video_note if @message[:video_note].present?
     return unless @message[:text]
 
     text = record_message.content.downcase
