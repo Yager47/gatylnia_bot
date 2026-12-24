@@ -8,7 +8,7 @@ module Gatylnia
   # there, so the funniest messages come from all of them too. Everything
   # else is the chat's own.
   #
-  # "insults" (who called whom мразь, тварь or скотина) and "mathcore" (who
+  # "insults" (who called whom мразь, тварь, гнида or скотина) and "mathcore" (who
   # mentions маткор) are YearRecapWord's: the part counted by hand is kept in
   # the chat's YearRecap, and every run adds the messages since. They cover
   # points_chats too.
@@ -30,9 +30,10 @@ module Gatylnia
     INSULTS = {
       "твар" => /(?<![[:alpha:]])твар(?!ин(?:ам|ах|н|(?![[:alpha:]])))/i,
       "мраз" => /(?<![[:alpha:]])мраз/i,
+      "гнид" => /(?<![[:alpha:]])гнид/i,
       "скот" => /(?<![[:alpha:]])(?:скотин|скот(?![[:alpha:]]))/i
     }.freeze
-    INSULTS_TO_ALL = /(?<![[:alpha:]])(?:тварі|мразі)(?![[:alpha:]])/i
+    INSULTS_TO_ALL = /(?<![[:alpha:]])(?:тварі|мразі|гниди)(?![[:alpha:]])/i
     # Not the start of someone's username.
     MATHCORE = { "мат[тч]?[ -]?кор|math ?-?core" => /мат[тч]?[ -]?кор|math ?-?core(?!nko)/i }.freeze
 
@@ -186,7 +187,11 @@ module Gatylnia
         next if values.empty?
 
         best = values.values.max
-        { "code" => code, "user_ids" => values.select { |_user_id, value| value == best }.keys.sort, "value" => best }
+        user_ids = values.select { |_user_id, value| value == best }.keys.sort
+        row = { "code" => code, "user_ids" => user_ids, "value" => best }
+        # Each one's own, as [last gato before it, first after].
+        row["periods"] = user_ids.map { |user_id| break_of(gatos_by_user.fetch(user_id)).map(&:iso8601) } if code == "gato_break"
+        row
       end
     end
 
@@ -244,7 +249,13 @@ module Gatylnia
 
     # The most Kyiv days between two gatos in a row.
     def longest_break(own)
-      own.map(&:day).each_cons(2).map { |day, following| (following - day).to_i }.max || 0
+      day, following = break_of(own)
+      day ? (following - day).to_i : 0
+    end
+
+    # The days of those two, the earlier break on a tie.
+    def break_of(own)
+      own.map(&:day).each_cons(2).max_by { |day, following| [ following - day, -day.jd ] }
     end
 
     def ranked(totals)

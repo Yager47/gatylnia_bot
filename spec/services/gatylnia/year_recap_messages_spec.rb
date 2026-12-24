@@ -53,6 +53,7 @@ RSpec.describe Gatylnia::YearRecapMessages do
       "messages_since" => "2026-05-20",
       "titles" => [
         { "code" => "gato_streak", "user_ids" => [ petro.id ], "value" => 16 },
+        { "code" => "gato_break", "user_ids" => [ ivan.id ], "value" => 9, "periods" => [ %w[2026-06-28 2026-07-07] ] },
         { "code" => "talker", "user_ids" => [ olya.id, ivan.id ], "value" => 1250 }
       ],
       "winner_ids" => [ petro.id ],
@@ -81,7 +82,7 @@ RSpec.describe Gatylnia::YearRecapMessages do
 
     it "opens with who called whom what" do
       full["insults"] = {
-        "days" => { "2026-06-04" => 4 }, "stems" => { "мраз" => 1, "твар" => 3 },
+        "days" => { "2026-06-04" => 4 }, "stems" => { "гнид" => 1, "мраз" => 1, "твар" => 3 },
         "pairs" => [ { "from" => olya.id, "to" => petro.id, "total" => 2 }, { "from" => olya.id, "to" => ivan.id, "total" => 1 } ]
       }
 
@@ -100,7 +101,7 @@ RSpec.describe Gatylnia::YearRecapMessages do
         Оля → Іван: 1
 
         💬 Повідомлень із цими словами за рік: 4
-        🐷 «тварь» — 3, «мразь» — 1
+        🐷 «тварь» — 3, «гнида» — 1, «мразь» — 1
         😇 Петро не обізвав нікого
         😇 Іван не обізвав нікого
       TEXT
@@ -217,6 +218,7 @@ RSpec.describe Gatylnia::YearRecapMessages do
 
         🗣 Балакун року: Оля, Іван, 1 250 повідомлень (з 20 травня)
         🔥 Найдовша серія гатінь: Петро, 16 днів поспіль
+        🌵 Найдовша перерва між гатіннями: Іван, 9 днів (28 червня – 7 липня)
       TEXT
     end
 

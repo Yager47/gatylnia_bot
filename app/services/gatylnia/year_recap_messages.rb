@@ -24,7 +24,7 @@ module Gatylnia
     LAUGHS_LEFT = "🕳 Саме повідомлення вже зникло, а сміх лишився.".freeze
     PRAYER_LEFT = "🕳 Сама молитва вже зникла, а маткор лишився.".freeze
     # YearRecapBuilder::INSULTS' stems => what they're called in the recap.
-    INSULTS = { "твар" => "тварь", "мраз" => "мразь", "скот" => "скотина" }.freeze
+    INSULTS = { "твар" => "тварь", "мраз" => "мразь", "гнид" => "гнида", "скот" => "скотина" }.freeze
     # Of a deleted message quoted instead of forwarded.
     QUOTE_LIMIT = 1000
 
@@ -237,6 +237,7 @@ module Gatylnia
         next unless (row = rows[code])
 
         note = since(@data["messages_since"]) if code == "talker"
+        note = " (#{row['periods'].map { |days| days.map { |day| date(day) }.join(' – ') }.join(', ')})" if row["periods"]
         "#{icon} #{title}: #{row['user_ids'].map { |user_id| name(user_id) }.join(', ')}, #{value.call(row['value'])}#{note}"
       end
       blocks([ "🎭 <b>Окремі відзнаки</b>" ], lines) if lines.any?
