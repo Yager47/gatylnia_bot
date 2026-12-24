@@ -2,8 +2,10 @@ require "erb"
 
 module Camerton
   # The year recap's messages, in the order they go out, as Telegram HTML:
-  # intro, the year in numbers, the bottom songs and albums, the awards,
-  # each member's image and text cards, the top songs and albums, outro. A list or award with
+  # intro, the year in numbers, when each member shares music, music of
+  # which year, curiosities, the bottom songs and albums and the worst of what came out this year,
+  # the awards, each member's image and text cards, the best of what came
+  # out this year, the top songs and albums, outro. A list or award with
   # nothing in it is left out. `data` is YearRecapBuilder's; `chat` is the
   # chat it was built from, whose members' names, pseudonyms and share links
   # are used. Five queries however long the recap is.
@@ -11,9 +13,14 @@ module Camerton
     RANKINGS = {
       "bottom_songs" => "🗑 Дно пісень року:",
       "bottom_albums" => "🗑 Дно альбомів року:",
+      "bottom_new" => "🥀 Найгірше з музики %<year>d року:",
+      "top_new" => "🆕 Найкраще з музики %<year>d року:",
       "top_songs" => "🏆 Топ пісень року:",
       "top_albums" => "🏆 Топ альбомів року:"
     }.freeze
+
+    # The hour it starts at => icon, for when a member shares music.
+    DAY_PARTS = { 0 => "🦉", 5 => "🌅", 11 => "☀️", 17 => "🌆", 23 => "🦉" }.freeze
 
     # code => [icon, title, what the value means]
     AWARDS = {
@@ -37,10 +44,15 @@ module Camerton
       [
         "🎧 Камертон-#{@year}: підсумки року. Сідайте зручніше — роздаємо «Греммі».",
         totals,
+        hours,
+        years,
+        trivia,
         ranking("bottom_songs"),
         ranking("bottom_albums"),
+        ranking("bottom_new"),
         *awards,
         *@data.fetch("members").flat_map { |member| [ image_card(member), card(member) ] },
+        ranking("top_new"),
         ranking("top_songs"),
         ranking("top_albums"),
         "🎆 З Новим #{@year + 1}-м! Слухаємо далі, камертони."
@@ -70,6 +82,58 @@ module Camerton
         "середня #{Formatting.score(totals['average'])}"
     end
 
+    def hours
+      lines = @data.fetch("hours").map do |row|
+        icon = DAY_PARTS.select { |from, _icon| from <= row["hour"] }.values.last
+        "#{icon} #{name(row['user_id'])}: #{format('%02d:00–%02d:00', row['hour'], (row['hour'] + 1) % 24)} " \
+          "(#{row['shares']} з #{Plural.count(row['total'], 'посилання', 'посилань', 'посилань')})"
+      end
+      [ "🕰 <b>Коли ми скидаємо музику найчастіше</b>", "", *lines ].join("\n") if lines.any?
+    end
+
+    def years
+      lines = @data.fetch("years").map do |row|
+        "👤 #{name(row['user_id'])}: #{row['year']} (#{releases_count(row)})"
+      end
+      [ "📆 <b>Музику якого року ми скидаємо найчастіше</b>", "", *lines ].join("\n") if lines.any?
+    end
+
+    def trivia
+      lines = @data.fetch("trivia").map { |code, row| send(:"#{code}_line", row) }
+      [ "🎲 <b>Цікаві дрібниці</b>", "", *lines ].join("\n") if lines.any?
+    end
+
+    def decade_line(row)
+      "📼 Улюблене десятиліття: #{row['decade']}-ті (#{releases_count(row)})"
+    end
+
+    # Not artist_line and styles_line, which are the member cards'.
+    def artist_of_the_chat_line(row)
+      "🎤 Артист чату: #{escape(row['name'])} (#{releases_count(row)})"
+    end
+
+    def style_line(row)
+      "🎼 Стиль року: #{escape(row['name'])} (#{releases_count(row)})"
+    end
+
+    def weekday_line(row)
+      "📅 Наймузичніший день тижня: #{Gatylnia::YearRecapMessages::WEEKDAYS.fetch(row['weekday'] - 1)} (#{shares_count(row)})"
+    end
+
+    def record_day_line(row)
+      day = Date.iso8601(row["date"])
+      "🚛 Рекорд за день: #{name(row['user_id'])}, #{shares_count(row)} " \
+        "(#{day.day} #{TelegramExport::HtmlParser::MONTHS.fetch(day.month - 1)})"
+    end
+
+    def divisive_line(row)
+      "⚔️ Найсуперечливіший реліз: #{link(row['release_id'])}, оцінки від #{row['low']} до #{row['high']}"
+    end
+
+    def releases_count(row) = Plural.count(row["releases"], "реліз", "релізи", "релізів")
+
+    def shares_count(row) = Plural.count(row["shares"], "посилання", "посилання", "посилань")
+
     def ranking(key)
       rows = @data.fetch(key)
       return if rows.empty?
@@ -78,7 +142,7 @@ module Camerton
         "#{index + 1}. #{link(row['release_id'])} · #{Formatting.score(row['average'])} " \
           "(#{Plural.count(row['scores'], 'оцінка', 'оцінки', 'оцінок')})"
       end
-      [ RANKINGS.fetch(key), "", *lines ].join("\n")
+      [ format(RANKINGS.fetch(key), year: @year), "", *lines ].join("\n")
     end
 
     def awards
@@ -188,6 +252,11 @@ module Camerton
       Formatting.mention(user, @chat.member_names.name(user))
     end
 
+    # Without notifying them.
+    def name(user_id)
+      escape(@chat.member_names.name(users.fetch(user_id)))
+    end
+
     def escape(text)
       ERB::Util.html_escape(text)
     end
@@ -195,6 +264,7 @@ module Camerton
     def release_ids
       @release_ids ||= [
         *RANKINGS.keys.flat_map { |key| @data.fetch(key).pluck("release_id") },
+        *@data.fetch("trivia").values.pluck("release_id").compact,
         *@data.fetch("members").flat_map do |member|
           member.values_at("favourite", "hated", "change_of_mind", "best_share").compact.pluck("release_id")
         end
@@ -212,8 +282,10 @@ module Camerton
     end
 
     def users
-      @users ||= User.where(id: [ *@data.fetch("members").pluck("user_id"), *@data.fetch("awards").flat_map { |award| award["user_ids"] } ].uniq)
-        .index_by(&:id)
+      @users ||= User.where(id: [
+        *@data.fetch("members").pluck("user_id"), *@data.fetch("awards").flat_map { |award| award["user_ids"] },
+        *@data.fetch("hours").pluck("user_id"), *@data.fetch("years").pluck("user_id"), *@data.fetch("trivia").values.pluck("user_id").compact
+      ].uniq).index_by(&:id)
     end
   end
 end
