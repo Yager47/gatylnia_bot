@@ -201,9 +201,9 @@ keeps them; without them their part is simply left out:
   up to its `until`; every run adds the messages since
   ([`YearRecapWord`](app/services/year_recap_word.rb))
 
-The гатильня recap opens the same way, with who called whom мразь, тварь or
-скотина (`insults`) and who mentions маткор (`mathcore`). Without a saved part
-the bot counts all the messages it has of the year.
+The гатильня recap opens the same way, with who called whom мразь, тварь,
+гнида or скотина (`insults`) and who mentions маткор (`mathcore`). Without a
+saved part the bot counts all the messages it has of the year.
 
 ### Registering the webhook
 

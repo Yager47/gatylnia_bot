@@ -41,14 +41,14 @@ RSpec.describe Gatylnia::YearRecapBuilder do
 
   it "adds the insults and маткор since the saved ones, in both chats" do
     YearRecap.record!(chat, 2026, { "mathcore" => { "until" => "2026-12-24T12:00:00+02:00", "bot" => 5, "prayer" => { "date" => "2026-09-28" } } })
-    [ "маткор", "@mathcorenko", "ти тварь", "на прибутки для тварин", "до скота" ].each do |text|
+    [ "маткор", "@mathcorenko", "ти тварь", "Ну гнида", "на прибутки для тварин", "до скота" ].each do |text|
       create(:message, chat: band, user: olya, content: text, created_at: Time.zone.local(2026, 12, 25))
     end
     create(:message, chat: chat, user: olya, content: "маткор", created_at: Time.zone.local(2026, 12, 1))
     create(:message, chat: chat, user: nil, role: :assistant, content: "Маткорне гатіння", created_at: Time.zone.local(2026, 12, 25))
 
     expect(data["mathcore"]).to include("days" => { "2026-12-25" => 1 }, "bot" => 6, "prayer" => { "date" => "2026-09-28" })
-    expect(data["insults"]["stems"]).to eq("твар" => 1)
+    expect(data["insults"]["stems"]).to eq("твар" => 1, "гнид" => 1)
   end
 
   it "is built for a chat with nothing in it" do
@@ -148,7 +148,7 @@ RSpec.describe Gatylnia::YearRecapBuilder do
 
       expect(title("night_gato")).to include("user_ids" => [ olya.id ], "value" => 1)
       expect(title("gato_streak")).to include("user_ids" => [ olya.id ], "value" => 3)
-      expect(title("gato_break")).to include("user_ids" => [ petro.id ], "value" => 10)
+      expect(title("gato_break")).to include("user_ids" => [ petro.id ], "value" => 10, "periods" => [ %w[2026-05-01 2026-05-11] ])
     end
 
     it "counts messages and reactions of members, not the bot, and shares a tie" do
