@@ -10,7 +10,7 @@ RSpec.describe Camerton::ReminderDigest do
 
   def shared(title, by:, at: now - 1.day, message_id: nil, kind: :song)
     release = create(:release, kind == :album ? :album : :resolved, status: :resolved, artist: "Artist", title: title)
-    create(:release_share, chat: chat, release: release, user: by, shared_at: at, telegram_message_id: message_id || rand(1_000..9_999))
+    create(:release_share, chat: chat, release: release, user: by, shared_at: at, **{ telegram_message_id: message_id }.compact)
     release
   end
 
