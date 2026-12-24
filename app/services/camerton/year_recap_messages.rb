@@ -2,14 +2,15 @@ require "erb"
 
 module Camerton
   # The year recap's messages, in the order they go out, as Telegram HTML:
-  # intro, the funniest messages and short videos (forwarded), the biggest
-  # discussions, one message each, the year in numbers, when each member shares music, music of
-  # which year, curiosities, the bottom songs and albums and the worst of what came out this year,
-  # the awards, each member's image and text cards, the best of what came
-  # out this year, the top songs and albums, outro. A list or award with
-  # nothing in it is left out. `data` is YearRecapBuilder's; `chat` is the
-  # chat it was built from, whose members' names, pseudonyms and share links
-  # are used. Five queries however long the recap is.
+  # intro, who called whom підор, the funniest messages and short videos
+  # (forwarded), the most emotional discussions, one message each, the year in numbers, when each
+  # member shares music, music of which year, curiosities, the bottom songs
+  # and albums and the worst of what came out this year, the best of it, the
+  # top songs and albums, the awards, each member's image and text cards,
+  # outro. A list or award with nothing in it is left out. `data` is
+  # YearRecapBuilder's; `chat` is the chat it was built from, whose members'
+  # names, pseudonyms and share links are used. Five queries however long the
+  # recap is.
   class YearRecapMessages
     RANKINGS = {
       "bottom_songs" => "🗑 Дно пісень року:",
@@ -44,14 +45,16 @@ module Camerton
 
     # [{ "text" => html }, { "card" => YearRecapCard's hash } or
     # { "forward" => { chat_id, message_id, text, gone } }, ...], ready for
-    # YearRecapDelivery#parts. Each member's image card goes just before
+    # YearRecapDelivery#parts. A text may be "quick" too
+    # (SendYearRecapPartJob). Each member's image card goes just before
     # their text card.
     def parts
       opening = [
-        *laughs("funniest", "😂 <b>Топ-%d найсмішніших повідомлень року</b>", gone: MESSAGE_LEFT),
+        name_calling,
+        *laughs("funniest", "😂 <b>Топ-%d найсмішніших повідомлень року</b>", gone: MESSAGE_LEFT, quick: true),
         *laughs("clips", "📱 <b>Топ-%d найсмішніших відео року</b>", gone: CLIP_LEFT),
         *discussions
-      ]
+      ].compact
       [
         "🎧 Камертон-#{@year}: підсумки року. Сідайте зручніше — роздаємо «Греммі».#{' Але перед цим...' if opening.any?}",
         *opening,
@@ -63,26 +66,64 @@ module Camerton
         ranking("bottom_songs"),
         ranking("bottom_albums"),
         ranking("bottom_new"),
-        *awards,
-        *@data.fetch("members").flat_map { |member| [ image_card(member), card(member) ] },
         ranking("top_new"),
         ranking("top_songs"),
         ranking("top_albums"),
+        *awards,
+        *@data.fetch("members").flat_map { |member| [ image_card(member), card(member) ] },
         "🎆 З Новим #{@year + 1}-м! Слухаємо далі, камертони."
       ].compact.map { |part| part.is_a?(Hash) ? part : { "text" => part } }
     end
 
     private
 
+    # { "pairs" => [{ "from" => user id, "to" => user id, "count" }, ...],
+    # "everyone" => said to all at once, "messages" => all with the word,
+    # "month" and "day" => the most messages: { "month" or "date", "messages" } }
+    def name_calling
+      return unless (row = @data["name_calling"])
+
+      pairs = row["pairs"].sort_by { |pair| [ -pair["count"], pair["from"], pair["to"] ] }
+      called, callers = %w[to from].map { |side| totals_by(side, pairs) }
+      <<~HTML.strip
+        📖 <b>Критика чистого підара</b>
+
+        🏳️‍🌈 <b>Підор року:</b> #{name(called.first.first)}, #{times(called.first.last)}
+        🗣 <b>Найчастіше обзивався:</b> #{name(callers.first.first)}, #{times(callers.first.last)}
+
+        <b>Кого скільки разів обізвали</b>
+        #{called.each.with_index(1).map { |(user_id, count), place| "#{place}. #{name(user_id)} — #{count}" }.join("\n")}
+
+        <b>Хто кого</b>
+        #{pairs.map { |pair| "#{name(pair['from'])} → #{name(pair['to'])}: #{pair['count']}" }.join("\n")}
+
+        📢 Усіх одразу («ви підари»): #{times(row['everyone'])}
+        💬 Повідомлень із цим словом за рік: #{row['messages']}
+        📈 Найпідорніший місяць: #{Stats::MONTHS[row['month']['month'] - 1]} (#{messages_count(row['month'])})
+        🔥 Рекорд за день: #{date(Date.iso8601(row['day']['date']))} (#{messages_count(row['day'])})
+      HTML
+    end
+
+    # [[user id, count], ...], the most first.
+    def totals_by(side, pairs)
+      pairs.group_by { |pair| pair[side] }.transform_values { |own| own.sum { |pair| pair["count"] } }.sort_by { |user_id, count| [ -count, user_id ] }
+    end
+
+    def times(count) = Plural.count(count, "раз", "рази", "разів")
+
+    def messages_count(row) = Plural.count(row["messages"], "повідомлення", "повідомлення", "повідомлень")
+
     # A caption and what it's about for each, the funniest last; the heading
-    # goes on the first caption.
-    def laughs(key, heading, gone:)
+    # goes on the first caption. quick: the next ones come after half a pause.
+    def laughs(key, heading, gone:, quick: false)
       rows = @data.fetch(key, [])
       rows.each_with_index.to_a.reverse.flat_map do |row, index|
         caption = "#{index + 1}. #{author(row)} (#{date(Time.iso8601(row['at']).in_time_zone)})"
         caption = "#{format(heading, rows.size)}\n\n#{caption}" if index == rows.size - 1
         quoted, forwarded = row["messages"].partition { |message| message["telegram_message_id"].nil? }
-        [ [ caption, *quoted.map { |message| "«#{escape(message['text'])}»" } ].join("\n"), *forwarded.map { |message| forward(message, gone: gone) } ]
+        text = [ caption, *quoted.map { |message| "«#{escape(message['text'])}»" } ].join("\n")
+        opening = quick && index < rows.size - 1 ? { "text" => text, "quick" => true } : text
+        [ opening, *forwarded.map { |message| forward(message, gone: gone) } ]
       end
     end
 
@@ -102,16 +143,16 @@ module Camerton
       }
     end
 
-    # The heading, then the discussions, the biggest last.
+    # The heading, then the discussions, first place last.
     def discussions
       rows = @data.fetch("discussions", [])
       return [] if rows.empty?
 
       [
-        "🥊 <b>Найбільші дискусії року</b>",
+        "🥊 <b>Найемоційніші дискусії року</b>",
         *rows.sort_by { |row| -row["place"] }.map do |row|
           "<b>#{row['place']}. #{escape(row['topic'])}</b>\n" \
-            "#{date(Time.zone.parse(row['started_at']))} · #{Plural.count(row['messages'], 'повідомлення', 'повідомлення', 'повідомлень')} · " \
+            "#{date(Time.zone.parse(row['started_at']))} · #{messages_count(row)} · " \
             "згода #{row['agreement']}%\n\n#{escape(row['summary'])}"
         end
       ]
@@ -342,7 +383,8 @@ module Camerton
       @users ||= User.where(id: [
         *@data.fetch("members").pluck("user_id"), *@data.fetch("awards").flat_map { |award| award["user_ids"] },
         *@data.fetch("hours").pluck("user_id"), *@data.fetch("years").pluck("user_id"), *@data.fetch("trivia").values.pluck("user_id").compact,
-        *@data.values_at("funniest", "clips").compact.flatten.pluck("user_id").compact
+        *@data.values_at("funniest", "clips").compact.flatten.pluck("user_id").compact,
+        *@data.dig("name_calling", "pairs").to_a.flat_map { |pair| pair.values_at("from", "to") }
       ].uniq).index_by(&:id)
     end
   end

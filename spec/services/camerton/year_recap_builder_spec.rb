@@ -49,9 +49,9 @@ RSpec.describe Camerton::YearRecapBuilder do
     end
 
     it "takes the saved discussions and earlier laughs, and keeps them for the next run" do
-      YearRecap.record!(chat, 2026, { "discussions" => discussions, "earlier" => earlier, "totals" => "old" })
+      YearRecap.record!(chat, 2026, { "discussions" => discussions, "earlier" => earlier, "name_calling" => { "messages" => 1 }, "totals" => "old" })
 
-      expect(data).to include("discussions" => discussions, "earlier" => earlier, "funniest" => earlier["funniest"], "clips" => [])
+      expect(data).to include("discussions" => discussions, "earlier" => earlier, "name_calling" => { "messages" => 1 }, "funniest" => earlier["funniest"], "clips" => [])
       expect(data["totals"]).to include("shares" => 0)
     end
 
@@ -144,6 +144,18 @@ RSpec.describe Camerton::YearRecapBuilder do
       expect(data.fetch("top_songs").pluck("release_id")).to eq([ song.id ])
       expect(data.fetch("top_albums").pluck("release_id")).to eq([ other_album.id, album.id ])
       expect(data.fetch("bottom_albums")).to be_empty
+    end
+
+    it "leaves out releases from a member's ratings file, in the year's new music too" do
+      from_file, best, awful = [ scored(10, 10), scored(9, 9), scored(1, 2) ]
+      [ from_file, best ].each { |release| release.update!(year: 2026) }
+      create(:review, chat: chat, release: from_file, user: ivan, score: 3, source: :spreadsheet, scored_at: now - 1.day)
+      create(:review, chat: chat, release: awful, user: ivan, score: 3, source: :spreadsheet, scored_at: now - 1.day)
+      create(:review, chat: create(:chat), release: best, user: ivan, score: 3, source: :spreadsheet, scored_at: now - 1.day)
+
+      expect(data.fetch("top_songs").pluck("release_id")).to eq([ best.id ])
+      expect(data.fetch("top_new").pluck("release_id")).to eq([ best.id ])
+      expect(data.fetch("bottom_songs")).to be_empty
     end
 
     it "keeps the bottom apart from the top" do
