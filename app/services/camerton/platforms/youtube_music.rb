@@ -37,6 +37,11 @@ module Camerton
         SourceMetadata.new(title: data["title"], author: author)
       end
 
+      # From an album's oEmbed data, or nil.
+      def self.first_track_id(playlist_data)
+        playlist_data["thumbnail_url"].to_s[THUMBNAIL_VIDEO_ID, 1]
+      end
+
       # YouTube's names are raw ("Queen – Bohemian Rhapsody (Official
       # Video)", "Queen - Topic"): nil leaves them to ReleaseNameCleaner.
       def self.names(_source)
@@ -58,7 +63,7 @@ module Camerton
       private_class_method :album
 
       def self.first_track_author(playlist_data, oembed)
-        video_id = playlist_data["thumbnail_url"].to_s[THUMBNAIL_VIDEO_ID, 1]
+        video_id = first_track_id(playlist_data)
         return unless video_id
 
         oembed.fetch("https://#{HOST}/watch?v=#{video_id}")&.dig("author_name")

@@ -78,4 +78,11 @@ RSpec.describe Camerton::SpotifyPage do
         .to raise_error(described_class::TransientError, /OpenTimeout/)
     end
   end
+
+  it "reads the release year, if the page has one" do
+    page = described_class.new
+    allow(page).to receive(:request).and_return([ 200, '<meta name="music:release_date" content="2026-12-17"/>' ], [ 200, "<html></html>" ], [ 404, "" ])
+
+    expect(Array.new(3) { page.year("https://open.spotify.com/album/1") }).to eq([ 2026, nil, nil ])
+  end
 end

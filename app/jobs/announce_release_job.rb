@@ -23,6 +23,7 @@ class AnnounceReleaseJob < ApplicationJob
     Camerton::ReleaseResolver.new(share.release).call
     share.reload # the release may have been merged into another one
     Camerton::DiscogsDetails.new(share.release).call
+    Camerton::MissingYear.new(share.release).call
     Camerton::ShareAnnouncement.new(share).deliver
     # The reply doesn't wait for the other platforms (MusicBrainz alone
     # takes a few seconds): their links are added to it once found.

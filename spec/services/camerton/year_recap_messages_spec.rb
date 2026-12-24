@@ -17,7 +17,7 @@ RSpec.describe Camerton::YearRecapMessages do
       "year" => 2026,
       "totals" => { "shares" => 0, "releases" => 0, "albums" => 0, "songs" => 0, "scores" => 0, "people" => 0, "average" => nil, "busiest_month" => nil },
       "top_songs" => [], "bottom_songs" => [], "top_albums" => [], "bottom_albums" => [],
-      "awards" => [], "members" => []
+      "awards" => [], "members" => [], "hours" => [], "years" => [], "top_new" => [], "bottom_new" => [], "trivia" => {}
     }
   end
   let(:data) { empty }
@@ -55,6 +55,20 @@ RSpec.describe Camerton::YearRecapMessages do
         "bottom_songs" => [ { "release_id" => song.id, "average" => 2.0, "scores" => 2 } ],
         "top_albums" => [ { "release_id" => album.id, "average" => 8.0, "scores" => 2 } ],
         "bottom_albums" => [ { "release_id" => album.id, "average" => 3.0, "scores" => 2 } ],
+        "bottom_new" => [ { "release_id" => album.id, "average" => 3.0, "scores" => 2 } ],
+        "top_new" => [ { "release_id" => song.id, "average" => 9.5, "scores" => 2 } ],
+        "hours" => [
+          { "user_id" => petro.id, "hour" => 23, "shares" => 9, "total" => 21 }, { "user_id" => olya.id, "hour" => 9, "shares" => 2, "total" => 3 }
+        ],
+        "years" => [
+          { "user_id" => petro.id, "year" => 1997, "releases" => 2 }
+        ],
+        "trivia" => {
+          "decade" => { "decade" => 1990, "releases" => 2 },
+          "artist_of_the_chat" => { "name" => "AC/DC & Co", "releases" => 5 }, "style" => { "name" => "Shoegaze", "releases" => 21 },
+          "weekday" => { "weekday" => 5, "shares" => 4 }, "record_day" => { "user_id" => petro.id, "date" => "2026-03-12", "shares" => 11 },
+          "divisive" => { "release_id" => album.id, "low" => 2, "high" => 10 }
+        },
         "awards" => [
           { "code" => "sharer", "user_ids" => [ petro.id ], "value" => 7.41 },
           { "code" => "critic", "user_ids" => [ olya.id, petro.id ], "value" => 22 },
@@ -89,8 +103,12 @@ RSpec.describe Camerton::YearRecapMessages do
       expect(texts.map(&:lines).map(&:first).map(&:chomp)).to eq([
         "🎧 Камертон-2026: підсумки року. Сідайте зручніше — роздаємо «Греммі».",
         "📊 2026 у цифрах",
+        "🕰 <b>Коли ми скидаємо музику найчастіше</b>",
+        "📆 <b>Музику якого року ми скидаємо найчастіше</b>",
+        "🎲 <b>Цікаві дрібниці</b>",
         "🗑 Дно пісень року:",
         "🗑 Дно альбомів року:",
+        "🥀 Найгірше з музики 2026 року:",
         "🎛 <b>Камертон року</b>: @petro — скинуті релізи отримали в середньому 7.4",
         "🧐 <b>Критик року</b>: @olya, @petro — 22 оцінки",
         "😤 <b>Буркотун року</b>: @olya — 1 оцінка 1–3",
@@ -98,27 +116,45 @@ RSpec.describe Camerton::YearRecapMessages do
         "🏺 <b>Археолог року</b>: @olya — 5 оцінок давніх релізів",
         "🎧 @olya — твій 2026",
         "🎧 @petro — твій 2026",
+        "🆕 Найкраще з музики 2026 року:",
         "🏆 Топ пісень року:",
         "🏆 Топ альбомів року:",
         "🎆 З Новим 2027-м! Слухаємо далі, камертони."
       ])
     end
 
+    it "tells when each member shares music and the curiosities, notifying nobody" do
+      olya_name, petro_name = [ olya, petro ].map { |user| ERB::Util.html_escape(chat.member_names.name(user)) }
+
+      expect(texts[2]).to end_with("\n\n🦉 #{petro_name}: 23:00–00:00 (9 з 21 посилання)\n🌅 #{olya_name}: 09:00–10:00 (2 з 3 посилань)")
+      expect(texts[3]).to end_with("\n\n👤 #{petro_name}: 1997 (2 релізи)")
+      expect(texts[4]).to eq(<<~HTML.strip)
+        🎲 <b>Цікаві дрібниці</b>
+
+        📼 Улюблене десятиліття: 1990-ті (2 релізи)
+        🎤 Артист чату: AC/DC &amp; Co (5 релізів)
+        🎼 Стиль року: Shoegaze (21 реліз)
+        📅 Наймузичніший день тижня: пʼятниця (4 посилання)
+        🚛 Рекорд за день: #{petro_name}, 11 посилань (12 березня)
+        ⚔️ Найсуперечливіший реліз: #{album_link}, оцінки від 2 до 10
+      HTML
+    end
+
     it "puts each member's image card just before their text card, names resolved" do
-      expect(parts.map { |part| part.keys.sole }).to eq(%w[text text text text text text text text text card text card text text text text])
-      expect(parts[9]["card"]).to eq(
+      expect(parts.map { |part| part.keys.sole }).to eq(%w[text] * 13 + %w[card text card text text text text text])
+      expect(parts[13]["card"]).to eq(
         "name" => "@olya", "telegram_id" => olya.telegram_id, "year" => 2026, "title" => "Рок-відлюдниця", "scores" => 22, "average" => 7.42,
         "streak_days" => 12, "achievements" => 92, "score_counts" => [ 2, 0, 0, 0, 0, 0, 5, 9, 4, 2 ],
         "artist" => "AC/DC & Co", "styles" => %w[Rock Jazz]
       )
-      expect(parts[11]["card"]).to include("name" => "@petro", "title" => nil, "streak_days" => nil, "achievements" => nil, "artist" => nil, "styles" => [])
+      expect(parts[15]["card"]).to include("name" => "@petro", "title" => nil, "streak_days" => nil, "achievements" => nil, "artist" => nil, "styles" => [])
     end
 
     it "names a member without a username on the image card by pseudonym" do
       olya.update!(username: nil)
       ChatUser.find_by!(chat: chat, user: olya).update!(pseudonym: "Королева", pseudonym_key: "королева")
 
-      expect(parts[9]["card"]["name"]).to eq("Королева")
+      expect(parts[13]["card"]["name"]).to eq("Королева")
     end
 
     it "gives the year in numbers" do
@@ -132,12 +168,12 @@ RSpec.describe Camerton::YearRecapMessages do
     end
 
     it "lists releases linked to their latest share, with average and count" do
-      expect(texts[2]).to eq("🗑 Дно пісень року:\n\n1. #{song_link} · 2 (2 оцінки)")
-      expect(texts[12]).to eq("🏆 Топ альбомів року:\n\n1. #{album_link} · 8 (2 оцінки)")
+      expect(texts[5]).to eq("🗑 Дно пісень року:\n\n1. #{song_link} · 2 (2 оцінки)")
+      expect(texts[17]).to eq("🏆 Топ альбомів року:\n\n1. #{album_link} · 8 (2 оцінки)")
     end
 
     it "fills a member's card, escaping what members and Discogs wrote" do
-      expect(texts[9]).to eq(<<~HTML.strip)
+      expect(texts[13]).to eq(<<~HTML.strip)
         🎧 @olya — твій 2026
         Оцінок: 22, середня 7.4
 
@@ -158,14 +194,14 @@ RSpec.describe Camerton::YearRecapMessages do
     end
 
     it "leaves out the lines a member has nothing for" do
-      expect(texts[10]).to eq("🎧 @petro — твій 2026\nОцінок: 1, середня 6\n\n💚 Найбільше зайшло: #{album_link} — 6")
+      expect(texts[14]).to eq("🎧 @petro — твій 2026\nОцінок: 1, середня 6\n\n💚 Найбільше зайшло: #{album_link} — 6")
     end
 
     it "mentions a member without a username by a link, by pseudonym if they have one" do
       olya.update!(username: nil)
       ChatUser.find_by!(chat: chat, user: olya).update!(pseudonym: "Королева", pseudonym_key: "королева")
 
-      expect(texts[9].lines.first).to eq(%(🎧 <a href="tg://user?id=#{olya.telegram_id}">Королева</a> — твій 2026\n))
+      expect(texts[13].lines.first).to eq(%(🎧 <a href="tg://user?id=#{olya.telegram_id}">Королева</a> — твій 2026\n))
     end
 
     it "runs a fixed number of queries" do

@@ -21,15 +21,29 @@ module Camerton
     # Returns SourceMetadata, or nil when Spotify has no such release (400,
     # 404) or the page no longer has the names where expected.
     def fetch(url)
-      code, body = request(URI(url))
+      html = page(url)
+      names(html, url) if html
+    end
 
-      case code
-      when 200 then names(body, url)
-      when 429, 500.. then raise TransientError, "Spotify answered #{code}"
-      end
+    # The year it came out, or nil when the page doesn't say.
+    def year(url)
+      html = page(url)
+      return unless html
+
+      Nokogiri::HTML(html).at_css('meta[name="music:release_date"]')&.[]("content").to_s[/\A\d{4}/]&.to_i
     end
 
     private
+
+    # Nil when there's no such page.
+    def page(url)
+      code, body = request(URI(url))
+
+      case code
+      when 200 then body
+      when 429, 500.. then raise TransientError, "Spotify answered #{code}"
+      end
+    end
 
     # The name from the page's JSON-LD (og:title wraps an album's: "Listen to
     # X - Album by Y | Spotify"), the artists from og:description.

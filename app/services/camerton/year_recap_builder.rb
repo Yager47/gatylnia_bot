@@ -1,7 +1,8 @@
 module Camerton
   # The numbers behind a chat's year recap ("підсумки року"), as plain JSON
-  # to store in YearRecap: totals, the year's top and bottom songs and
-  # albums, the awards and a card per member. Ids only, no names: the messages name releases and
+  # to store in YearRecap: totals, YearRecapTrivia's lighter numbers, the
+  # year's top and bottom songs and albums, the awards and a card per
+  # member. Ids only, no names: the messages name releases and
   # members when they're sent.
   #
   # The year is the Kyiv calendar year up to `now` (the recap goes out on
@@ -40,6 +41,7 @@ module Camerton
         "year" => @year,
         "built_at" => @now.iso8601,
         "totals" => totals,
+        **YearRecapTrivia.new(year: @year, shares: shares, releases: releases, reviews: reviews).to_h,
         **rankings("song", "songs"),
         **rankings("album", "albums"),
         "awards" => awards,
@@ -63,8 +65,13 @@ module Camerton
       @shares ||= @chat.release_shares.where(shared_at: @range).pluck(:release_id, :user_id, :shared_at)
     end
 
+    # The shared ones, by id.
+    def releases
+      @releases ||= Release.where(id: shares.map(&:first).uniq).index_by(&:id)
+    end
+
     def totals
-      kinds = Release.where(id: shares.map(&:first).uniq).group(:kind).count
+      kinds = releases.values.map(&:kind).tally
       {
         "shares" => shares.size,
         "releases" => kinds.values.sum,

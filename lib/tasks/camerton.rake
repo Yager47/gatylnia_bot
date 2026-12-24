@@ -76,6 +76,31 @@ namespace :camerton do
     puts "Done: #{report.matched} matched, #{report.unmatched} no match, #{report.failed} failed (run again for those)"
   end
 
+  # Gives releases without a year (Discogs doesn't have them) the one their
+  # YouTube or Spotify page shows; live shares get it by themselves. One
+  # release a second. Safe to stop and run again. Dry run unless DRY_RUN=0.
+  #
+  #   bin/rails camerton:fill_missing_years DRY_RUN=0
+  desc "Fill in years of Camerton releases Discogs doesn't have"
+  task fill_missing_years: :environment do
+    $stdout.sync = true # see discogs_backfill
+    releases = Release.resolved.where(merged_into_id: nil, year: nil)
+      .where(platform: [ Camerton::Platforms::YoutubeMusic::NAME, Camerton::Platforms::Spotify::NAME ])
+
+    if ENV.fetch("DRY_RUN", "1") != "0"
+      puts "DRY RUN, nothing asked: #{releases.count} releases to look up"
+      next
+    end
+
+    filled = releases.find_each.count do |release|
+      Camerton::MissingYear.new(release).call
+      puts "#{release.id} #{Camerton::Formatting.release(release)}: #{release.year || 'no year'}"
+      sleep 1
+      release.year
+    end
+    puts "Done: #{filled} years filled in"
+  end
+
   # Merges releases resolved before ReleaseMerge existed: each one with the
   # same kind, artist and title as an older release. Newest first, so all of
   # a name's duplicates merge into its oldest release. Dry run unless DRY_RUN=0.
