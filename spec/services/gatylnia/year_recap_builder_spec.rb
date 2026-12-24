@@ -39,6 +39,18 @@ RSpec.describe Gatylnia::YearRecapBuilder do
     expect(data).to include("year" => 2026, "built_at" => now.iso8601)
   end
 
+  it "adds the insults and маткор since the saved ones, in both chats" do
+    YearRecap.record!(chat, 2026, { "mathcore" => { "until" => "2026-12-24T12:00:00+02:00", "bot" => 5, "prayer" => { "date" => "2026-09-28" } } })
+    [ "маткор", "@mathcorenko", "ти тварь", "на прибутки для тварин", "до скота" ].each do |text|
+      create(:message, chat: band, user: olya, content: text, created_at: Time.zone.local(2026, 12, 25))
+    end
+    create(:message, chat: chat, user: olya, content: "маткор", created_at: Time.zone.local(2026, 12, 1))
+    create(:message, chat: chat, user: nil, role: :assistant, content: "Маткорне гатіння", created_at: Time.zone.local(2026, 12, 25))
+
+    expect(data["mathcore"]).to include("days" => { "2026-12-25" => 1 }, "bot" => 6, "prayer" => { "date" => "2026-09-28" })
+    expect(data["insults"]["stems"]).to eq("твар" => 1)
+  end
+
   it "is built for a chat with nothing in it" do
     expect(data).to include("titles" => [], "members" => [])
     expect(data["gatos"]).to include("total" => 0, "record_day" => nil)

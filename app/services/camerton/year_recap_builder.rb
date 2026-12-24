@@ -9,8 +9,8 @@ module Camerton
   # takes them from there and puts them back: "discussions" (the year's
   # biggest, written by the AI once, as that costs too much to repeat),
   # "earlier" (laughs from before the bot recorded the chat) and
-  # "name_calling" (who called whom підор, counted by hand: code can't tell
-  # who is meant).
+  # "name_calling" (who called whom підор, YearRecapWord's: counted by hand up
+  # to its "until", and every run adds the messages since).
   #
   # The year is the Kyiv calendar year up to `now` (the recap goes out on
   # Dec 31). A score counts when its review's first message was sent in it
@@ -35,6 +35,9 @@ module Camerton
     # albums scored, the worst ten would otherwise reach well-liked ones.
     BOTTOM_UNDER = Review::LABELS[:good].min
     PREPARED = %w[discussions earlier name_calling].freeze
+    # Not "підорвати" or "підорожник".
+    NAME = { "під[ао]р" => /під[ао]р(?!в|ож)/i }.freeze
+    NAMES = /під[ао]р(?:и|і|ів|ам|ами|ах|аси|асів|асам|асами|кі|ками)(?![[:alpha:]])/i
 
     def initialize(chat:, year:, now: Time.current)
       @chat = chat
@@ -56,7 +59,8 @@ module Camerton
         "awards" => awards,
         "members" => members,
         **YearRecapLaughs.new(chat: @chat, range: @range, earlier: prepared["earlier"]).to_h,
-        **prepared
+        **prepared,
+        "name_calling" => YearRecapWord.new(saved: prepared["name_calling"], chats: [ @chat ], range: @range, stems: NAME, plural: NAMES).to_h
       }
     end
 

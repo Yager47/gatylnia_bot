@@ -1,19 +1,24 @@
 require "erb"
 
 module Zhmykhcoins
-  # The last message of the 2026 гатильня recap: what changes with
+  # Near the end of the 2026 гатильня recap: what changes with
   # NEW_RULES_FROM. Telegram HTML; the numbers come from the rules
   # themselves. Can be deleted once the new rules have started.
   class Announcement
-    # Whether a recap of year posted now should end with it.
+    # Whether a recap of year posted now should have it.
     def self.due?(year)
       year == NEW_RULES_FROM.year - 1 && !Zhmykhcoins.new_rules?
     end
 
-    # Whether a recap has ended with it in any of the chats.
+    # Whether a recap has posted it in any of the chats, even if the recap
+    # is still going.
     def self.sent_to?(chats)
-      YearRecapDelivery.where(chat: chats).where("sent_count >= jsonb_array_length(parts)")
-        .where("parts @> ?", [ { announcement: true } ].to_json).exists?
+      YearRecapDelivery.where(chat: chats).where(<<~SQL.squish).exists?
+        EXISTS (
+          SELECT 1 FROM jsonb_array_elements(parts) WITH ORDINALITY AS listed(part, place)
+          WHERE part @> '{"announcement": true}' AND place <= sent_count
+        )
+      SQL
     end
 
     # winners: the names of Гатун року, or of everyone tied for it.
@@ -35,7 +40,8 @@ module Zhmykhcoins
         "🎁 <b>Дарувати.</b> Перші #{Transfer::FREE_A_DAY} на день безкоштовно, далі зі своєї кишені. Денного ліміту більше нема.",
         "😈 <b>Забирати.</b> Коштує тобі половину: забираєш 100, платиш 50.",
         "🕳 <b>Нижче нуля не буває.</b> Нема жмихкоїнів — нема анекдотів і камінь-ножиці-папір.",
-        "⚔️ <b>Дуелі, вже зараз.</b> Напиши «дуель 300» відповіддю на чиєсь повідомлення. Камінь-ножиці-папір, переможець забирає обидві ставки.",
+        "⚔️ <b>Дуелі (працює вже зараз).</b> Напиши «дуель 300» (або будь-яку бажану суму) відповіддю на чиєсь повідомлення. " \
+          "Якшо інший приймає виклик, починається дуель на Камінь-ножиці-папір, переможець забирає обидві ставки.",
         *music,
         "Решта чекає півночі, а поки все по-старому. Витрачайте, поки є 😏"
       ].compact.join("\n\n")

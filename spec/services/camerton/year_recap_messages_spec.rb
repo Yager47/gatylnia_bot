@@ -86,8 +86,8 @@ RSpec.describe Camerton::YearRecapMessages do
   context "with who called whom підор" do
     let(:data) do
       empty.merge("name_calling" => {
-        "pairs" => [ { "from" => petro.id, "to" => olya.id, "count" => 2 }, { "from" => olya.id, "to" => petro.id, "count" => 21 } ],
-        "everyone" => 5, "messages" => 40, "month" => { "month" => 5, "messages" => 12 }, "day" => { "date" => "2026-05-26", "messages" => 3 }
+        "pairs" => [ { "from" => petro.id, "to" => olya.id, "total" => 2 }, { "from" => olya.id, "to" => petro.id, "total" => 21 } ].reverse,
+        "everyone" => 5, "days" => { "2026-05-20" => 9, "2026-05-26" => 13, "2026-07-01" => 18 }
       })
     end
 
@@ -111,8 +111,8 @@ RSpec.describe Camerton::YearRecapMessages do
 
         📢 Усіх одразу («ви підари»): 5 разів
         💬 Повідомлень із цим словом за рік: 40
-        📈 Найпідорніший місяць: травень (12 повідомлень)
-        🔥 Рекорд за день: 26 травня (3 повідомлення)
+        📈 Найпідорніший місяць: травень (22 повідомлення)
+        🔥 Рекорд за день: 1 липня (18 повідомлень)
       HTML
       expect(texts.third).to start_with("🎶 Посміялись")
     end

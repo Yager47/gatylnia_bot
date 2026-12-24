@@ -2,11 +2,12 @@ require "erb"
 
 module Gatylnia
   # The гатильня year recap's messages, in the order they go out, as Telegram
-  # HTML: intro, push-ups, coffee, жмихкоїни with the messages that got and
+  # HTML: intro, who called whom what, маткор, push-ups, coffee, жмихкоїни with the messages that got and
   # lost the most (forwarded), titles, the funniest messages (forwarded),
-  # gatos, an image and a text card per member, Гатун року with their image card, and in 2026 the news about
-  # жмихкоїни (Zhmykhcoins::Announcement) last. A section with nothing in it
-  # is left out. `data` is YearRecapBuilder's with YearRecapAi's lines;
+  # gatos, an image and a text card per member, Гатун року with their image
+  # card, in 2026 the news about жмихкоїни (Zhmykhcoins::Announcement),
+  # outro. A section with nothing in it is left out. `data` is
+  # YearRecapBuilder's with YearRecapAi's lines;
   # `chat` is the chat it was built from, whose members' names and
   # pseudonyms are used. A fixed number of queries however long the recap is.
   #
@@ -21,6 +22,9 @@ module Gatylnia
     # What's left of a forwarded message that was deleted and had no text.
     POINTS_LEFT = "🕳 Саме повідомлення вже зникло, а жмихкоїни лишились.".freeze
     LAUGHS_LEFT = "🕳 Саме повідомлення вже зникло, а сміх лишився.".freeze
+    PRAYER_LEFT = "🕳 Сама молитва вже зникла, а маткор лишився.".freeze
+    # YearRecapBuilder::INSULTS' stems => what they're called in the recap.
+    INSULTS = { "твар" => "тварь", "мраз" => "мразь", "скот" => "скотина" }.freeze
     # Of a deleted message quoted instead of forwarded.
     QUOTE_LIMIT = 1000
 
@@ -53,6 +57,8 @@ module Gatylnia
     def parts
       [
         "🚽 Гатильня-#{@year}: підсумки року. Сідайте зручніше, ви це вмієте.",
+        insults,
+        *mathcore,
         push_ups,
         coffee,
         points,
@@ -63,11 +69,64 @@ module Gatylnia
         gatos,
         *cards,
         *gatun_of_the_year,
-        announcement
+        announcement,
+        "🎆 З Новим #{@year + 1}-м! Гатіть далі, гатуни."
       ].compact.map { |part| part.is_a?(Hash) ? part : { "text" => part } }
     end
 
     private
+
+    def insults
+      stats = YearRecapWordStats.new(@data["insults"])
+      return if stats.pairs.empty?
+
+      called, callers = stats.called, stats.callers
+      stems = @data.dig("insults", "stems").sort_by { |stem, total| [ -total, stem ] }
+      blocks(
+        [ "🐗 <b>Колгосп тварин</b>" ],
+        [
+          leader("👑 <b>Мразь і тварь року</b>", called) { |total| times(total) },
+          leader("🗣 <b>Найчастіше обзивався</b>", callers) { |total| times(total) }
+        ],
+        [ "<b>Кого скільки разів обізвали</b>", *places(called) ],
+        [ "<b>Хто кого</b>", *stats.pairs.map { |pair| "#{name(pair['from'])} → #{name(pair['to'])}: #{number(pair['total'])}" } ],
+        [
+          "💬 Повідомлень із цими словами за рік: #{number(stats.messages)}",
+          "🐷 #{stems.map { |stem, total| "«#{INSULTS.fetch(stem)}» — #{number(total)}" }.join(', ')}",
+          *(called.pluck("user_id") - callers.pluck("user_id")).map { |user_id| "😇 #{name(user_id)} не обізвав нікого" }
+        ]
+      )
+    end
+
+    # "prayer" is a message saved ahead to close the section with, forwarded:
+    # { "chat_id", "telegram_message_id", "user_id", "date", "text" }.
+    def mathcore
+      stats = YearRecapWordStats.new(@data["mathcore"])
+      return [] if stats.authors.empty?
+
+      prayer = @data.dig("mathcore", "prayer")
+      [
+        blocks(*mathcore_lines(stats), ([ "🙏 А тепер помолимось. #{name(prayer['user_id'])}, #{date(prayer['date'])}:" ] if prayer)),
+        (forward(prayer, gone: PRAYER_LEFT) if prayer)
+      ].compact
+    end
+
+    def mathcore_lines(stats)
+      month, in_month = stats.busiest_month
+      day, in_day = stats.record_day
+      silence = stats.longest_break
+      [
+        [ "🎸 <b>Теорія маткору</b>" ],
+        [ "Слово «маткор» прозвучало в #{count(stats.messages, 'повідомленні', 'повідомленнях', 'повідомленнях')}. " \
+          "Гатильня згадала його ще #{count(@data.dig('mathcore', 'bot'), 'раз', 'рази', 'разів')}." ],
+        [ "<b>Легенди маткору</b>", *places(stats.authors) ],
+        [
+          "📈 Найматкорніший місяць: #{MONTHS.fetch(month - 1)} (#{messages_count(in_month)})",
+          "🔥 Рекорд за день: #{date(day.iso8601)} (#{messages_count(in_day)})",
+          ("🕳 Найдовше без маткору: #{count(silence.count, 'день', 'дні', 'днів')} (#{date(silence.begin.iso8601)} – #{date(silence.end.iso8601)})" if silence)
+        ]
+      ]
+    end
 
     def push_ups
       section = @data.fetch("push_ups")
@@ -144,12 +203,15 @@ module Gatylnia
       end
     end
 
-    # Like pointed_messages; a run of messages is forwarded whole.
+    # Like pointed_messages, but with half the pause between them; a run of
+    # messages is forwarded whole.
     def funniest
       rows = @data.fetch("funniest")
       rows.each_with_index.to_a.reverse.flat_map do |row, index|
         heading = "😂 <b>Топ-#{rows.size} найсмішніших повідомлень року</b>#{since(@data['funniest_since'])}" if index == rows.size - 1
-        [ blocks([ heading ], [ "#{index + 1}. #{author(row)}" ]), *row["messages"].map { |message| forward({ **message, "chat_id" => row["chat_id"] }, gone: LAUGHS_LEFT) } ]
+        caption = blocks([ heading ], [ "#{index + 1}. #{author(row)}" ])
+        caption = { "text" => caption, "quick" => true } unless heading
+        [ caption, *row["messages"].map { |message| forward({ **message, "chat_id" => row["chat_id"] }, gone: LAUGHS_LEFT) } ]
       end
     end
 
@@ -330,6 +392,12 @@ module Gatylnia
 
     def cups(total) = count(total, "кава", "кави", "кав")
 
+    def places(rows) = rows.each.with_index(1).map { |row, place| "#{place}. #{name(row['user_id'])} — #{number(row['total'])}" }
+
+    def times(total) = count(total, "раз", "рази", "разів")
+
+    def messages_count(total) = count(total, "повідомлення", "повідомлення", "повідомлень")
+
     def sets(total) = count(total, "підхід", "підходи", "підходів")
 
     def count(...) = self.class.count(...)
@@ -362,14 +430,14 @@ module Gatylnia
 
     def user_ids(node)
       case node
-      when Hash then node.flat_map { |key, value| key.in?(%w[user_id user_ids winner_ids]) ? Array(value) : user_ids(value) }
+      when Hash then node.flat_map { |key, value| key.in?(%w[user_id user_ids winner_ids from to]) ? Array(value) : user_ids(value) }
       when Array then node.flat_map { |value| user_ids(value) }
       else []
       end
     end
 
     def telegram_chat_ids
-      @telegram_chat_ids ||= Chat.where(id: @data.fetch("points").fetch("chat_ids")).pluck(:id, :telegram_id).to_h
+      @telegram_chat_ids ||= Chat.where(id: [ *@data.fetch("points").fetch("chat_ids"), @data.dig("mathcore", "prayer", "chat_id") ].compact).pluck(:id, :telegram_id).to_h
     end
   end
 end

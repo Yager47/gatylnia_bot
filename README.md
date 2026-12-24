@@ -36,8 +36,8 @@ posts the past week's summary: each member's change, the week's top earner
 ([`Zhmykhcoins::Bank`](app/services/zhmykhcoins/bank.rb) and
 [`Transfer`](app/services/zhmykhcoins/transfer.rb)):
 
-- The 2026 гатильня recap ends with a message announcing all this, if it's
-  posted before January 1.
+- The 2026 гатильня recap announces all this just before its last message, if
+  it's posted before January 1.
 - Everyone starts over with 1000, Гатун року with 2000. Older points stay in the
   database for the stats but no longer count.
 - The chats in `ZHMYKHCOINS_BANK_CHAT_IDS` share one bank: one balance per
@@ -197,7 +197,13 @@ keeps them; without them their part is simply left out:
 - `discussions`: the AI's summaries, too expensive to write on every run
 - `earlier`: laughs from a chat export, for the part of the year the bot has no
   messages of
-- `name_calling`: who called whom підор, counted by hand (the opening section)
+- `name_calling`: who called whom підор (the opening section), counted by hand
+  up to its `until`; every run adds the messages since
+  ([`YearRecapWord`](app/services/year_recap_word.rb))
+
+The гатильня recap opens the same way, with who called whom мразь, тварь or
+скотина (`insults`) and who mentions маткор (`mathcore`). Without a saved part
+the bot counts all the messages it has of the year.
 
 ### Registering the webhook
 
