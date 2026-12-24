@@ -5,17 +5,20 @@ module Camerton
   # what the chat laughed at (YearRecapLaughs). Ids only, no names: the
   # messages name releases and members when they're sent.
   #
-  # Two things are prepared ahead and kept in the chat's YearRecap, so a run
+  # Three things are prepared ahead and kept in the chat's YearRecap, so a run
   # takes them from there and puts them back: "discussions" (the year's
-  # biggest, written by the AI once, as that costs too much to repeat) and
-  # "earlier" (laughs from before the bot recorded the chat).
+  # biggest, written by the AI once, as that costs too much to repeat),
+  # "earlier" (laughs from before the bot recorded the chat) and
+  # "name_calling" (who called whom підор, counted by hand: code can't tell
+  # who is meant).
   #
   # The year is the Kyiv calendar year up to `now` (the recap goes out on
   # Dec 31). A score counts when its review's first message was sent in it
   # (Achievements::Reviews), so scores from a ratings file, which have no
   # messages and no real date, never count. Shares count from history
   # imports too, except in the top and bottom: those are live shares only
-  # (announced by the bot), as the chat saw them.
+  # (announced by the bot), as the chat saw them. Releases that came from a
+  # ratings file (#from_files) are left out of every top and bottom.
   #
   # A fixed number of queries however much the chat has done: the year's
   # reviews and shares are loaded once (hundreds of rows) and the members'
@@ -31,7 +34,7 @@ module Camerton
     # The bottom only has mid and bad releases (Review::LABELS): with few
     # albums scored, the worst ten would otherwise reach well-liked ones.
     BOTTOM_UNDER = Review::LABELS[:good].min
-    PREPARED = %w[discussions earlier].freeze
+    PREPARED = %w[discussions earlier name_calling].freeze
 
     def initialize(chat:, year:, now: Time.current)
       @chat = chat
@@ -47,7 +50,7 @@ module Camerton
         "year" => @year,
         "built_at" => @now.iso8601,
         "totals" => totals,
-        **YearRecapTrivia.new(year: @year, shares: shares, releases: releases, reviews: reviews).to_h,
+        **YearRecapTrivia.new(year: @year, shares: shares, releases: releases, reviews: reviews, from_files: from_files).to_h,
         **rankings("song", "songs"),
         **rankings("album", "albums"),
         "awards" => awards,
@@ -61,6 +64,13 @@ module Camerton
 
     def prepared
       @prepared ||= YearRecap.find_by(chat: @chat, year: @year)&.data.to_h.slice(*PREPARED)
+    end
+
+    # Ids of releases a member's ratings file (RatingsImport) had before the
+    # chat shared them, if it ever did: that member's score isn't dated, so
+    # an average here would leave it out.
+    def from_files
+      @from_files ||= @chat.reviews.spreadsheet.distinct.pluck(:release_id).to_set
     end
 
     # The year's scored reviews with their release and first_at (the first
@@ -122,7 +132,7 @@ module Camerton
 
       Achievements::Reviews.first_sent_in(@chat, @range)
         .where(release_id: live).where(release_id: Release.where(kind: kind).select(:id))
-        .where.not(release_id: except)
+        .where.not(release_id: except + from_files.to_a)
         .group(:release_id)
         .having("COUNT(*) >= ?", MIN_SCORES)
         .then { |scope| under ? scope.having("AVG(reviews.score) < ?", under) : scope }

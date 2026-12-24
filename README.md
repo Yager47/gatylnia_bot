@@ -187,16 +187,17 @@ else needs to run.
 
 ### Preparing the Камертон recap
 
-The recap opens with the five funniest messages (text and video messages), the
+The recap opens with who called whom підор, the five funniest messages (text and video messages), the
 five funniest Instagram Reels and YouTube Shorts and the year's biggest
 discussions, then goes on to the music. The laughs are counted when it's posted
 ([`Camerton::YearRecapLaughs`](app/services/camerton/year_recap_laughs.rb)).
-Two things are saved in the chat's `YearRecap` ahead of time, and every run
+Three things are saved in the chat's `YearRecap` ahead of time, and every run
 keeps them; without them their part is simply left out:
 
 - `discussions`: the AI's summaries, too expensive to write on every run
 - `earlier`: laughs from a chat export, for the part of the year the bot has no
   messages of
+- `name_calling`: who called whom підор, counted by hand (the opening section)
 
 ### Registering the webhook
 

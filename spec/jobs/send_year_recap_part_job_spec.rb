@@ -17,6 +17,14 @@ RSpec.describe SendYearRecapPartJob do
     expect(described_class).to have_been_enqueued.with(delivery, 1).at(a_value_within(1.second).of(SendYearRecapPartJob::GAP.from_now))
   end
 
+  it "waits half as long before a quick one" do
+    delivery.update!(parts: [ { "text" => "перше" }, { "text" => "друге", "quick" => true } ])
+
+    described_class.perform_now(delivery, 0)
+
+    expect(described_class).to have_been_enqueued.with(delivery, 1).at(a_value_within(1.second).of(12.5.seconds.from_now))
+  end
+
   it "queues nothing after the last message" do
     delivery.update!(sent_count: 1)
 

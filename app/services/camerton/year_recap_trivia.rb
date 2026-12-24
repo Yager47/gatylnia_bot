@@ -5,7 +5,8 @@ module Camerton
   # Plain JSON, worked out from what YearRecapBuilder has already loaded, so
   # it runs no queries.
   #
-  # Unlike the main top and bottom, history imports count everywhere here.
+  # Unlike the main top and bottom, history imports count everywhere here;
+  # releases from a ratings file are left out of the best and worst too.
   # A release's year, artist and styles come from Discogs, so one it didn't
   # match is left out of what needs them.
   class YearRecapTrivia
@@ -16,12 +17,14 @@ module Camerton
     NEW_RELEASES = 5
 
     # shares: [[release_id, user_id, shared_at], ...]; releases: by id;
-    # reviews: the year's scored ones, release preloaded.
-    def initialize(year:, shares:, releases:, reviews:)
+    # reviews: the year's scored ones, release preloaded; from_files: a Set of
+    # release ids (YearRecapBuilder#from_files).
+    def initialize(year:, shares:, releases:, reviews:, from_files: Set.new)
       @year = year
       @shares = shares.sort_by { |release_id, _user_id, shared_at| [ shared_at, release_id ] }
       @releases = releases
       @reviews = reviews
+      @from_files = from_files
     end
 
     def to_h
@@ -63,7 +66,7 @@ module Camerton
     # first.
     def new_releases
       @new_releases ||= @reviews.select { |review| review.release.year == @year }.group_by(&:release_id)
-        .select { |_id, own| own.size >= YearRecapBuilder::MIN_SCORES }
+        .select { |id, own| own.size >= YearRecapBuilder::MIN_SCORES && @from_files.exclude?(id) }
         .map { |id, own| { "release_id" => id, "average" => (own.sum(&:score).to_f / own.size).round(2), "scores" => own.size } }
         .sort_by { |row| [ -row["average"], -row["scores"], row["release_id"] ] }
     end

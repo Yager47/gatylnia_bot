@@ -6,6 +6,8 @@ require "telegram/bot"
 # recap unfolds over a few minutes.
 class SendYearRecapPartJob < ApplicationJob
   GAP = 25.seconds
+  # Before a part marked "quick": there's little to read in the one before.
+  QUICK_GAP = GAP / 2
   # A forwarded message comes right after its caption.
   FORWARD_GAP = 2.seconds
 
@@ -40,7 +42,9 @@ class SendYearRecapPartJob < ApplicationJob
   end
 
   def gap_before(part)
-    part&.key?("forward") ? FORWARD_GAP : GAP
+    return FORWARD_GAP if part&.key?("forward")
+
+    part&.key?("quick") ? QUICK_GAP : GAP
   end
 
   # A message Telegram won't forward (deleted, say) is quoted instead, so
