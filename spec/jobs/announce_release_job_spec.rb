@@ -11,6 +11,17 @@ RSpec.describe AnnounceReleaseJob do
   before do
     allow_any_instance_of(Camerton::Discogs).to receive(:search_masters).and_return([])
     allow_any_instance_of(Camerton::CrossLinker).to receive(:call)
+    allow_any_instance_of(Camerton::YoutubePage).to receive(:year).and_return(nil)
+  end
+
+  it "announces new music Discogs doesn't have with the year from its page" do
+    share.release.update!(status: :resolved, artist: "Queen", title: "Bohemian Rhapsody")
+    allow_any_instance_of(Camerton::YoutubePage).to receive(:year).and_return(2026)
+
+    described_class.perform_now(share)
+
+    expect(share.release.reload.year).to eq(2026)
+    expect(fake_telegram.sent_messages.sole[:text]).to include("2026")
   end
 
   it "looks the release up, then announces it" do
