@@ -9,6 +9,6 @@ RSpec.describe MessageRecorder do
 
     record = described_class.new(chat: chat, telegram_message: message, user: create(:user)).record
 
-    expect(record.reload.reply_snapshot).to eq("telegram_message_id" => 7, "user_telegram_id" => "555", "user_name" => "Петро П")
+    expect(record.reload.reply_snapshot).to eq("telegram_message_id" => 7, "user_telegram_id" => "555", "user_name" => "Петро П", "media" => "photo")
   end
 end

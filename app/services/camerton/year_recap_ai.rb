@@ -1,7 +1,8 @@
 module Camerton
   # The Camerton recap's AI lines for each member (see YearRecapJokes), from
   # their numbers (YearRecapBuilder) and what they said about the music this
-  # year.
+  # year. Each call sees what the earlier members got: written apart, two
+  # nicknames came out nearly the same.
   class YearRecapAi
     # Of the member's year, the best- and worst-scored reviews with a
     # summary, this many each, as material for the jokes.
@@ -15,6 +16,7 @@ module Camerton
       - roast: жорстка, але дружня й смішна образа за його музичний рік, 1–2 речення, до 40 слів.
       - title: прізвисько за його музичний рік, 2–4 слова, без лапок і емодзі (наприклад: Джазовий інквізитор).
       Не починай зі звертання чи імені: імʼя вже стоїть на картці. Не вигадуй релізів, яких нема в даних.
+      already_written: що ти вже написав іншим учасникам. Не повторюй звідти слів прізвиськ, порівнянь і початків речень.
     TEXT
 
     def initialize(chat:, client: OpenAiClient.build)
@@ -26,7 +28,11 @@ module Camerton
     # YearRecapBuilder's data and returns it; all nil for a member the model
     # failed for.
     def add(data)
-      data.fetch("members").each { |member| @jokes.add(member, task: TASK, input: input(member, data.fetch("year"))) }
+      written = []
+      data.fetch("members").each do |member|
+        @jokes.add(member, task: TASK, input: { **input(member, data.fetch("year")), already_written: written })
+        written << member.slice("title", "roast", "horoscope") if member["roast"]
+      end
       data
     end
 

@@ -126,4 +126,21 @@ RSpec.describe Gatylnia::Laughter do
       expect(top.sole["user_id"]).to be_nil
     end
   end
+
+  it "tells what kind of media a message the bot didn't record was, if it's known" do
+    said(olya, "ахахах", id: 10, reply_snapshot: { telegram_message_id: 7, user_name: "Гість", media: "video_note" })
+
+    expect(top.sole["messages"]).to eq([ { "telegram_message_id" => 7, "text" => nil, "media" => "video_note" } ])
+  end
+
+  it "counts a laugh right after another bot's answer for the message answered, only if it's one it answers" do
+    said(petro, "https://reel", id: 1)
+    said(olya, "ахахах", id: 3)
+    said(petro, "привіт", id: 10)
+    said(olya, "ахахах", id: 12)
+    rows = described_class.new(chats: [ chat ], range: start.all_year, reposted: /reel/).rows
+
+    expect(rows.map { |row| row["messages"].sole["telegram_message_id"] }).to eq([ 1 ])
+    expect(top).to eq([])
+  end
 end

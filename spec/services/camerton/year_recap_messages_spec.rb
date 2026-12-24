@@ -46,6 +46,43 @@ RSpec.describe Camerton::YearRecapMessages do
     ])
   end
 
+  context "with laughs and discussions" do
+    def laughed(user, messages, at:, name: nil)
+      { "chat_id" => chat.id, "at" => at, "user_id" => user&.id, "author_name" => name, "messages" => messages, "letters" => 6, "laughs" => [] }
+    end
+
+    let(:data) do
+      empty.merge(
+        "funniest" => [
+          laughed(olya, [ { "telegram_message_id" => 5, "text" => "жарт" } ], at: "2026-11-07T00:30:00+02:00"),
+          laughed(nil, [ { "text" => "старий <жарт>" } ], at: "2026-03-08T12:00:00+02:00", name: "Гість <3")
+        ],
+        "clips" => [ laughed(petro, [ { "telegram_message_id" => 9, "text" => nil, "telegram_chat_id" => "-100555" } ], at: "2026-08-01T12:00:00+03:00") ],
+        "discussions" => [
+          { "place" => 1, "topic" => "Хто <кращий>", "started_at" => "2026-01-12T19:05", "messages" => 353, "agreement" => 40, "summary" => "Довго & емоційно." },
+          { "place" => 2, "topic" => "Матриця", "started_at" => "2026-03-03T10:00", "messages" => 54, "agreement" => 10, "summary" => "Коротко." }
+        ]
+      )
+    end
+
+    it "opens with them, the best last, each discussion on its own, and then turns to music" do
+      olya_name, petro_name = [ olya, petro ].map { |user| ERB::Util.html_escape(chat.member_names.name(user)) }
+
+      expect(parts.first(9)).to eq([
+        { "text" => "🎧 Камертон-2026: підсумки року. Сідайте зручніше — роздаємо «Греммі». Але перед цим..." },
+        { "text" => "😂 <b>Топ-2 найсмішніших повідомлень року</b>\n\n2. Гість &lt;3 (8 березня)\n«старий &lt;жарт&gt;»" },
+        { "text" => "1. #{olya_name} (7 листопада)" },
+        { "forward" => { "chat_id" => chat.telegram_id, "message_id" => 5, "text" => "жарт", "gone" => described_class::MESSAGE_LEFT } },
+        { "text" => "📱 <b>Топ-1 найсмішніших відео року</b>\n\n1. #{petro_name} (1 серпня)" },
+        { "forward" => { "chat_id" => "-100555", "message_id" => 9, "text" => nil, "gone" => described_class::CLIP_LEFT } },
+        { "text" => "🥊 <b>Найбільші дискусії року</b>" },
+        { "text" => "<b>2. Матриця</b>\n3 березня · 54 повідомлення · згода 10%\n\nКоротко." },
+        { "text" => "<b>1. Хто &lt;кращий&gt;</b>\n12 січня · 353 повідомлення · згода 40%\n\nДовго &amp; емоційно." }
+      ])
+      expect(texts[-3]).to eq("🎶 Посміялись, посперечались — тепер до музики.")
+    end
+  end
+
   context "with a full year" do
     let(:data) do
       empty.merge(

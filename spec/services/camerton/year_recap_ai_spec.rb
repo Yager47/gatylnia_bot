@@ -73,6 +73,19 @@ RSpec.describe Camerton::YearRecapAi do
     end
   end
 
+  it "shows the model what the earlier members got, so nicknames don't repeat" do
+    petro = create(:user, chats: [ chat ])
+    model_returns(JSON.generate(title: "Барон", horoscope: "h", roast: "r"), JSON.generate(title: "t", horoscope: "h2", roast: "r2"))
+
+    add(member, member("user_id" => petro.id))
+
+    [ [], [ { title: "Барон", roast: "r", horoscope: "h" } ] ].each do |written|
+      expect(completions).to have_received(:create).with(hash_including(messages: array_including(
+        hash_including(content: a_string_ending_with(%("already_written":#{written.to_json}})))
+      ))).once
+    end
+  end
+
   it "leaves all its lines out for a member the model fails for, and goes on with the rest" do
     petro = create(:user, chats: [ chat ])
     model_returns("not json", JSON.generate(title: "t", horoscope: "h", roast: "r"))

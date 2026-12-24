@@ -1,4 +1,7 @@
 class MessageRecorder
+  # What a message can be besides text, as Telegram names it.
+  MEDIA = %i[animation audio document photo sticker video video_note voice].freeze
+
   def initialize(chat:, telegram_message:, user: nil, role: :user, content: nil)
     @chat = chat
     @telegram_message = telegram_message
@@ -44,7 +47,8 @@ class MessageRecorder
       telegram_message_id: parent[:message_id],
       user_telegram_id: parent.dig(:from, :id)&.to_s,
       user_name: reply_author_name(parent),
-      content: parent[:text] || parent[:caption]
+      content: parent[:text] || parent[:caption],
+      media: MEDIA.find { |kind| parent[kind].present? }&.to_s
     }.compact
   end
 

@@ -1,9 +1,14 @@
 module Camerton
   # The numbers behind a chat's year recap ("підсумки року"), as plain JSON
   # to store in YearRecap: totals, YearRecapTrivia's lighter numbers, the
-  # year's top and bottom songs and albums, the awards and a card per
-  # member. Ids only, no names: the messages name releases and
-  # members when they're sent.
+  # year's top and bottom songs and albums, the awards, a card per member and
+  # what the chat laughed at (YearRecapLaughs). Ids only, no names: the
+  # messages name releases and members when they're sent.
+  #
+  # Two things are prepared ahead and kept in the chat's YearRecap, so a run
+  # takes them from there and puts them back: "discussions" (the year's
+  # biggest, written by the AI once, as that costs too much to repeat) and
+  # "earlier" (laughs from before the bot recorded the chat).
   #
   # The year is the Kyiv calendar year up to `now` (the recap goes out on
   # Dec 31). A score counts when its review's first message was sent in it
@@ -26,6 +31,7 @@ module Camerton
     # The bottom only has mid and bad releases (Review::LABELS): with few
     # albums scored, the worst ten would otherwise reach well-liked ones.
     BOTTOM_UNDER = Review::LABELS[:good].min
+    PREPARED = %w[discussions earlier].freeze
 
     def initialize(chat:, year:, now: Time.current)
       @chat = chat
@@ -45,11 +51,17 @@ module Camerton
         **rankings("song", "songs"),
         **rankings("album", "albums"),
         "awards" => awards,
-        "members" => members
+        "members" => members,
+        **YearRecapLaughs.new(chat: @chat, range: @range, earlier: prepared["earlier"]).to_h,
+        **prepared
       }
     end
 
     private
+
+    def prepared
+      @prepared ||= YearRecap.find_by(chat: @chat, year: @year)&.data.to_h.slice(*PREPARED)
+    end
 
     # The year's scored reviews with their release and first_at (the first
     # message's time).

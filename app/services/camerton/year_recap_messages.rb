@@ -2,7 +2,8 @@ require "erb"
 
 module Camerton
   # The year recap's messages, in the order they go out, as Telegram HTML:
-  # intro, the year in numbers, when each member shares music, music of
+  # intro, the funniest messages and short videos (forwarded), the biggest
+  # discussions, one message each, the year in numbers, when each member shares music, music of
   # which year, curiosities, the bottom songs and albums and the worst of what came out this year,
   # the awards, each member's image and text cards, the best of what came
   # out this year, the top songs and albums, outro. A list or award with
@@ -18,6 +19,10 @@ module Camerton
       "top_songs" => "🏆 Топ пісень року:",
       "top_albums" => "🏆 Топ альбомів року:"
     }.freeze
+
+    # What's left of a forwarded message that was deleted.
+    MESSAGE_LEFT = Gatylnia::YearRecapMessages::LAUGHS_LEFT
+    CLIP_LEFT = "🕳 Саме відео вже зникло, а сміх лишився.".freeze
 
     # The hour it starts at => icon, for when a member shares music.
     DAY_PARTS = { 0 => "🦉", 5 => "🌅", 11 => "☀️", 17 => "🌆", 23 => "🦉" }.freeze
@@ -37,12 +42,20 @@ module Camerton
       @year = data.fetch("year")
     end
 
-    # [{ "text" => html } or { "card" => YearRecapCard's hash }, ...],
-    # ready for YearRecapDelivery#parts. Each member's image card goes just
-    # before their text card.
+    # [{ "text" => html }, { "card" => YearRecapCard's hash } or
+    # { "forward" => { chat_id, message_id, text, gone } }, ...], ready for
+    # YearRecapDelivery#parts. Each member's image card goes just before
+    # their text card.
     def parts
+      opening = [
+        *laughs("funniest", "😂 <b>Топ-%d найсмішніших повідомлень року</b>", gone: MESSAGE_LEFT),
+        *laughs("clips", "📱 <b>Топ-%d найсмішніших відео року</b>", gone: CLIP_LEFT),
+        *discussions
+      ]
       [
-        "🎧 Камертон-#{@year}: підсумки року. Сідайте зручніше — роздаємо «Греммі».",
+        "🎧 Камертон-#{@year}: підсумки року. Сідайте зручніше — роздаємо «Греммі».#{' Але перед цим...' if opening.any?}",
+        *opening,
+        ("🎶 Посміялись, посперечались — тепер до музики." if opening.any?),
         totals,
         hours,
         years,
@@ -60,6 +73,49 @@ module Camerton
     end
 
     private
+
+    # A caption and what it's about for each, the funniest last; the heading
+    # goes on the first caption.
+    def laughs(key, heading, gone:)
+      rows = @data.fetch(key, [])
+      rows.each_with_index.to_a.reverse.flat_map do |row, index|
+        caption = "#{index + 1}. #{author(row)} (#{date(Time.iso8601(row['at']).in_time_zone)})"
+        caption = "#{format(heading, rows.size)}\n\n#{caption}" if index == rows.size - 1
+        quoted, forwarded = row["messages"].partition { |message| message["telegram_message_id"].nil? }
+        [ [ caption, *quoted.map { |message| "«#{escape(message['text'])}»" } ].join("\n"), *forwarded.map { |message| forward(message, gone: gone) } ]
+      end
+    end
+
+    # A member, or the name Telegram showed for someone the bot can't tell.
+    def author(row)
+      row["user_id"] ? name(row["user_id"]) : escape(row["author_name"] || "Хтось")
+    end
+
+    def forward(message, gone:)
+      {
+        "forward" => {
+          "chat_id" => message["telegram_chat_id"] || @chat.telegram_id,
+          "message_id" => message["telegram_message_id"],
+          "text" => message["text"]&.truncate(Gatylnia::YearRecapMessages::QUOTE_LIMIT),
+          "gone" => gone
+        }
+      }
+    end
+
+    # The heading, then the discussions, the biggest last.
+    def discussions
+      rows = @data.fetch("discussions", [])
+      return [] if rows.empty?
+
+      [
+        "🥊 <b>Найбільші дискусії року</b>",
+        *rows.sort_by { |row| -row["place"] }.map do |row|
+          "<b>#{row['place']}. #{escape(row['topic'])}</b>\n" \
+            "#{date(Time.zone.parse(row['started_at']))} · #{Plural.count(row['messages'], 'повідомлення', 'повідомлення', 'повідомлень')} · " \
+            "згода #{row['agreement']}%\n\n#{escape(row['summary'])}"
+        end
+      ]
+    end
 
     def totals
       totals = @data.fetch("totals")
@@ -121,14 +177,15 @@ module Camerton
     end
 
     def record_day_line(row)
-      day = Date.iso8601(row["date"])
-      "🚛 Рекорд за день: #{name(row['user_id'])}, #{shares_count(row)} " \
-        "(#{day.day} #{TelegramExport::HtmlParser::MONTHS.fetch(day.month - 1)})"
+      "🚛 Рекорд за день: #{name(row['user_id'])}, #{shares_count(row)} (#{date(Date.iso8601(row['date']))})"
     end
 
     def divisive_line(row)
       "⚔️ Найсуперечливіший реліз: #{link(row['release_id'])}, оцінки від #{row['low']} до #{row['high']}"
     end
+
+    # "12 березня"
+    def date(day) = "#{day.day} #{TelegramExport::HtmlParser::MONTHS.fetch(day.month - 1)}"
 
     def releases_count(row) = Plural.count(row["releases"], "реліз", "релізи", "релізів")
 
@@ -284,7 +341,8 @@ module Camerton
     def users
       @users ||= User.where(id: [
         *@data.fetch("members").pluck("user_id"), *@data.fetch("awards").flat_map { |award| award["user_ids"] },
-        *@data.fetch("hours").pluck("user_id"), *@data.fetch("years").pluck("user_id"), *@data.fetch("trivia").values.pluck("user_id").compact
+        *@data.fetch("hours").pluck("user_id"), *@data.fetch("years").pluck("user_id"), *@data.fetch("trivia").values.pluck("user_id").compact,
+        *@data.values_at("funniest", "clips").compact.flatten.pluck("user_id").compact
       ].uniq).index_by(&:id)
     end
   end

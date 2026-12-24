@@ -3,6 +3,8 @@ class AccountantHandler < ChatModeHandler
 
   def handle
     return if @message[:edit_date].present?
+    # For the year recap's funniest messages (Gatylnia::Laughter).
+    return record_video_note if @message[:video_note].present?
     return unless @message[:text]
 
     content = record_message.content
