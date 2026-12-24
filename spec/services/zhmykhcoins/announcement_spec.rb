@@ -28,7 +28,7 @@ RSpec.describe Zhmykhcoins::Announcement do
       "Перші 100 на день безкоштовно",
       "<b>Музика в «Гурт &amp; Ко».</b> Новий трек +10, альбом +20 (до 3 на день). Оцінка чужої пісні +20, альбому +50 (до 5 на день).",
       "до 150 за одну. А найзневаженіший камертон тижня втрачає 25.",
-      "«дуель 300»"
+      "Дуелі (працює вже зараз).</b> Напиши «дуель 300» (або будь-яку бажану суму)"
     )
   end
 
@@ -37,8 +37,8 @@ RSpec.describe Zhmykhcoins::Announcement do
     expect(text(winners: [])).to include("починає з <b>1000</b>.")
   end
 
-  it "counts as sent once a recap that ends with it has gone out whole" do
-    parts = [ { "text" => "🚽" }, described_class.new(chat: gatylnia, winners: []).part ]
+  it "counts as sent as soon as a recap has posted it, before the recap is over" do
+    parts = [ { "text" => "🚽" }, described_class.new(chat: gatylnia, winners: []).part, { "text" => "🎆" } ]
     delivery = gatylnia.year_recap_deliveries.create!(year: 2026, parts: parts, sent_count: 1)
     rozpach.year_recap_deliveries.create!(year: 2026, parts: [ { "text" => "🎧" } ], sent_count: 1)
     expect(described_class.sent_to?([ gatylnia, rozpach ])).to be(false)

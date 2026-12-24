@@ -8,6 +8,11 @@ module Gatylnia
   # there, so the funniest messages come from all of them too. Everything
   # else is the chat's own.
   #
+  # "insults" (who called whom мразь, тварь or скотина) and "mathcore" (who
+  # mentions маткор) are YearRecapWord's: the part counted by hand is kept in
+  # the chat's YearRecap, and every run adds the messages since. They cover
+  # points_chats too.
+  #
   # A fixed number of queries: the year's rows (a few thousand at most) are
   # loaded once and counted here.
   class YearRecapBuilder
@@ -20,6 +25,16 @@ module Gatylnia
     # A member with fewer gatos, coffees and push-up sets than this all year
     # gets no card.
     MIN_FOR_CARD = 10
+    # The animals and cattle of real life ("тварин", "тваринний", "скота")
+    # aren't meant.
+    INSULTS = {
+      "твар" => /(?<![[:alpha:]])твар(?!ин(?:ам|ах|н|(?![[:alpha:]])))/i,
+      "мраз" => /(?<![[:alpha:]])мраз/i,
+      "скот" => /(?<![[:alpha:]])(?:скотин|скот(?![[:alpha:]]))/i
+    }.freeze
+    INSULTS_TO_ALL = /(?<![[:alpha:]])(?:тварі|мразі)(?![[:alpha:]])/i
+    # Not the start of someone's username.
+    MATHCORE = { "мат[тч]?[ -]?кор|math ?-?core" => /мат[тч]?[ -]?кор|math ?-?core(?!nko)/i }.freeze
 
     def initialize(chat:, year:, points_chats: [ chat ], now: Time.current)
       @chat = chat
@@ -43,12 +58,19 @@ module Gatylnia
         "titles" => titles,
         "funniest" => laughter.top(FUNNIEST),
         "funniest_since" => laughter.since,
+        "insults" => word("insults", INSULTS, plural: INSULTS_TO_ALL),
+        "mathcore" => word("mathcore", MATHCORE),
         "winner_ids" => winner_ids,
         "members" => members
       }
     end
 
     private
+
+    def word(key, stems, plural: nil)
+      @saved ||= YearRecap.find_by(chat: @chat, year: @year)&.data.to_h
+      YearRecapWord.new(saved: @saved[key], chats: @points_chats, range: @range, stems: stems, plural: plural).to_h
+    end
 
     def gatos
       @gatos ||= events(@chat.entries.where(created_at: @range).order(:created_at, :id).pluck(:user_id, :created_at))

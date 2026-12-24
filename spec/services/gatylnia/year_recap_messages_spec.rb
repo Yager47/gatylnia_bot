@@ -64,19 +64,71 @@ RSpec.describe Gatylnia::YearRecapMessages do
     )
   end
 
-  it "is only an intro when nothing happened" do
-    expect(texts).to eq([ "🚽 Гатильня-2026: підсумки року. Сідайте зручніше, ви це вмієте." ])
+  it "only opens and closes the year when nothing happened" do
+    expect(texts).to eq([ "🚽 Гатильня-2026: підсумки року. Сідайте зручніше, ви це вмієте.", "🎆 З Новим 2027-м! Гатіть далі, гатуни." ])
   end
 
   context "with a full year" do
     let(:data) { full }
 
-    it "keeps the order, Гатун року last" do
+    it "keeps the order, Гатун року last before the outro" do
       expect(texts.map { |text| text.lines.first.chomp }).to match([
         start_with("🚽 Гатильня-2026"), start_with("💪"), start_with("☕"), start_with("💰"),
         start_with("📈"), start_with("🥇"), start_with("📉"), start_with("🎭"), start_with("💩"),
-        start_with("🚽 <b>Іван (@ivan)"), start_with("🚽 <b>Оля (@olya)"), start_with("🥁"), start_with("🏆💩")
+        start_with("🚽 <b>Іван (@ivan)"), start_with("🚽 <b>Оля (@olya)"), start_with("🥁"), start_with("🏆💩"), start_with("🎆")
       ])
+    end
+
+    it "opens with who called whom what" do
+      full["insults"] = {
+        "days" => { "2026-06-04" => 4 }, "stems" => { "мраз" => 1, "твар" => 3 },
+        "pairs" => [ { "from" => olya.id, "to" => petro.id, "total" => 2 }, { "from" => olya.id, "to" => ivan.id, "total" => 1 } ]
+      }
+
+      expect(texts[1]).to eq(<<~TEXT.chomp)
+        🐗 <b>Колгосп тварин</b>
+
+        👑 <b>Мразь і тварь року</b>: Петро, 2 рази
+        🗣 <b>Найчастіше обзивався</b>: Оля, 3 рази
+
+        <b>Кого скільки разів обізвали</b>
+        1. Петро — 2
+        2. Іван — 1
+
+        <b>Хто кого</b>
+        Оля → Петро: 2
+        Оля → Іван: 1
+
+        💬 Повідомлень із цими словами за рік: 4
+        🐷 «тварь» — 3, «мразь» — 1
+        😇 Петро не обізвав нікого
+        😇 Іван не обізвав нікого
+      TEXT
+      expect(texts[2]).to start_with("💪")
+    end
+
+    it "then has who mentions маткор, closing with the saved message" do
+      other = create(:chat)
+      full["mathcore"] = {
+        "days" => { "2026-01-01" => 1, "2026-05-06" => 2, "2026-05-10" => 1 }, "since" => "2026-05-01", "bot" => 2, "authors" => [ row(olya, 4) ],
+        "prayer" => { "chat_id" => other.id, "telegram_message_id" => 9, "user_id" => petro.id, "date" => "2026-09-28", "text" => "Маткоре наш" }
+      }
+
+      expect(texts[1]).to eq(<<~TEXT.chomp)
+        🎸 <b>Теорія маткору</b>
+
+        Слово «маткор» прозвучало в 4 повідомленнях. Гатильня згадала його ще 2 рази.
+
+        <b>Легенди маткору</b>
+        1. Оля — 4
+
+        📈 Найматкорніший місяць: травень (3 повідомлення)
+        🔥 Рекорд за день: 6 травня (2 повідомлення)
+        🕳 Найдовше без маткору: 3 дні (7 травня – 9 травня)
+
+        🙏 А тепер помолимось. Петро, 28 вересня:
+      TEXT
+      expect(parts[2]["forward"]).to include("chat_id" => other.telegram_id, "message_id" => 9, "text" => "Маткоре наш")
     end
 
     it "writes push-ups and coffee, saying since when" do
@@ -152,7 +204,7 @@ RSpec.describe Gatylnia::YearRecapMessages do
       expect(parts[at, 5]).to eq([
         { "text" => "😂 <b>Топ-2 найсмішніших повідомлень року</b> (з 17 травня)\n\n2. Гість &lt;3" },
         { "forward" => { "chat_id" => band.telegram_id, "message_id" => 22, "text" => nil, "gone" => described_class::LAUGHS_LEFT } },
-        { "text" => "1. Петро" },
+        { "text" => "1. Петро", "quick" => true },
         { "forward" => { "chat_id" => band.telegram_id, "message_id" => 20, "text" => "я лох", "gone" => described_class::LAUGHS_LEFT } },
         { "forward" => { "chat_id" => band.telegram_id, "message_id" => 21, "text" => "жарт", "gone" => described_class::LAUGHS_LEFT } }
       ])
@@ -203,7 +255,7 @@ RSpec.describe Gatylnia::YearRecapMessages do
 
       expect(cards.map { |card| card.values_at("name", "winner") })
         .to eq([ [ "Іван · @ivan", false ], [ "Оля · @olya", false ], [ "Петро", true ] ])
-      expect(parts.last).to eq("card" => cards.last)
+      expect(parts[-2]).to eq("card" => cards.last)
       expect(parts[parts.index("card" => cards.first) + 1]["text"]).to start_with("🚽 <b>Іван")
       expect(cards.last).to include(
         "recap" => "gatylnia", "telegram_id" => "555", "year" => 2026, "title" => "Барон", "gatos" => 730,
@@ -212,7 +264,7 @@ RSpec.describe Gatylnia::YearRecapMessages do
     end
 
     it "announces Гатун року after a drum roll, without a ranking" do
-      expect(texts.last(2)).to eq([
+      expect(texts[-3, 2]).to eq([
         "🥁 А тепер головне…",
         %(🏆💩 <b>ГАТУН РОКУ 2026: <a href="tg://user?id=555">Петро</a></b>\n\n730 гатінь. Унітаз пишається тобою.\n\n) +
           "🔥 Ти &lt;живеш&gt; там.\n🔮 Гороскоп на 2027: Сиди."
@@ -222,15 +274,15 @@ RSpec.describe Gatylnia::YearRecapMessages do
     it "shares Гатун року on a tie, a card each" do
       full.merge!("winner_ids" => [ petro.id, olya.id ])
 
-      expect(texts.last).to include("Петро</a>, Оля (@olya)</b>", "Унітаз пишається вами.")
-      expect(parts.last(2).map { |part| part.dig("card", "winner") }).to eq([ true, true ])
+      expect(texts[-2]).to include("Петро</a>, Оля (@olya)</b>", "Унітаз пишається вами.")
+      expect(parts[-3, 2].map { |part| part.dig("card", "winner") }).to eq([ true, true ])
     end
 
-    it "ends with the жмихкоїни news while it's due, after the winner's card" do
+    it "has the жмихкоїни news while it's due, between the winner's card and the outro" do
       allow(Zhmykhcoins::Announcement).to receive(:due?).with(2026).and_return(true)
 
-      expect(parts[-2]).to include("card" => include("winner" => true))
-      expect(parts.last["text"]).to start_with("💰 <b>І ще одне").and include("а Гатун року, Петро, з <b>2000</b>")
+      expect(parts[-3]).to include("card" => include("winner" => true))
+      expect(parts[-2]["text"]).to start_with("💰 <b>І ще одне").and include("а Гатун року, Петро, з <b>2000</b>")
     end
 
     it "calls members by their pseudonyms, escaped" do

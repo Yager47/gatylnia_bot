@@ -77,41 +77,36 @@ module Camerton
 
     private
 
-    # { "pairs" => [{ "from" => user id, "to" => user id, "count" }, ...],
-    # "everyone" => said to all at once, "messages" => all with the word,
-    # "month" and "day" => the most messages: { "month" or "date", "messages" } }
+    # Left out when nobody called anyone it.
     def name_calling
-      return unless (row = @data["name_calling"])
+      stats = YearRecapWordStats.new(@data["name_calling"])
+      return if stats.pairs.empty?
 
-      pairs = row["pairs"].sort_by { |pair| [ -pair["count"], pair["from"], pair["to"] ] }
-      called, callers = %w[to from].map { |side| totals_by(side, pairs) }
+      called, callers = stats.called, stats.callers
+      month, in_month = stats.busiest_month
+      day, in_day = stats.record_day
       <<~HTML.strip
         📖 <b>Критика чистого підара</b>
 
-        🏳️‍🌈 <b>Підор року:</b> #{name(called.first.first)}, #{times(called.first.last)}
-        🗣 <b>Найчастіше обзивався:</b> #{name(callers.first.first)}, #{times(callers.first.last)}
+        🏳️‍🌈 <b>Підор року:</b> #{name(called.first['user_id'])}, #{times(called.first['total'])}
+        🗣 <b>Найчастіше обзивався:</b> #{name(callers.first['user_id'])}, #{times(callers.first['total'])}
 
         <b>Кого скільки разів обізвали</b>
-        #{called.each.with_index(1).map { |(user_id, count), place| "#{place}. #{name(user_id)} — #{count}" }.join("\n")}
+        #{called.each.with_index(1).map { |row, place| "#{place}. #{name(row['user_id'])} — #{row['total']}" }.join("\n")}
 
         <b>Хто кого</b>
-        #{pairs.map { |pair| "#{name(pair['from'])} → #{name(pair['to'])}: #{pair['count']}" }.join("\n")}
+        #{stats.pairs.map { |pair| "#{name(pair['from'])} → #{name(pair['to'])}: #{pair['total']}" }.join("\n")}
 
-        📢 Усіх одразу («ви підари»): #{times(row['everyone'])}
-        💬 Повідомлень із цим словом за рік: #{row['messages']}
-        📈 Найпідорніший місяць: #{Stats::MONTHS[row['month']['month'] - 1]} (#{messages_count(row['month'])})
-        🔥 Рекорд за день: #{date(Date.iso8601(row['day']['date']))} (#{messages_count(row['day'])})
+        📢 Усіх одразу («ви підари»): #{times(@data.dig('name_calling', 'everyone'))}
+        💬 Повідомлень із цим словом за рік: #{stats.messages}
+        📈 Найпідорніший місяць: #{Stats::MONTHS[month - 1]} (#{messages_count(in_month)})
+        🔥 Рекорд за день: #{date(day)} (#{messages_count(in_day)})
       HTML
-    end
-
-    # [[user id, count], ...], the most first.
-    def totals_by(side, pairs)
-      pairs.group_by { |pair| pair[side] }.transform_values { |own| own.sum { |pair| pair["count"] } }.sort_by { |user_id, count| [ -count, user_id ] }
     end
 
     def times(count) = Plural.count(count, "раз", "рази", "разів")
 
-    def messages_count(row) = Plural.count(row["messages"], "повідомлення", "повідомлення", "повідомлень")
+    def messages_count(count) = Plural.count(count, "повідомлення", "повідомлення", "повідомлень")
 
     # A caption and what it's about for each, the funniest last; the heading
     # goes on the first caption. quick: the next ones come after half a pause.
@@ -152,7 +147,7 @@ module Camerton
         "🥊 <b>Найемоційніші дискусії року</b>",
         *rows.sort_by { |row| -row["place"] }.map do |row|
           "<b>#{row['place']}. #{escape(row['topic'])}</b>\n" \
-            "#{date(Time.zone.parse(row['started_at']))} · #{messages_count(row)} · " \
+            "#{date(Time.zone.parse(row['started_at']))} · #{messages_count(row['messages'])} · " \
             "згода #{row['agreement']}%\n\n#{escape(row['summary'])}"
         end
       ]

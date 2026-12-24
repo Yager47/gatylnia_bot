@@ -49,10 +49,19 @@ RSpec.describe Camerton::YearRecapBuilder do
     end
 
     it "takes the saved discussions and earlier laughs, and keeps them for the next run" do
-      YearRecap.record!(chat, 2026, { "discussions" => discussions, "earlier" => earlier, "name_calling" => { "messages" => 1 }, "totals" => "old" })
+      YearRecap.record!(chat, 2026, { "discussions" => discussions, "earlier" => earlier, "totals" => "old" })
 
-      expect(data).to include("discussions" => discussions, "earlier" => earlier, "name_calling" => { "messages" => 1 }, "funniest" => earlier["funniest"], "clips" => [])
+      expect(data).to include("discussions" => discussions, "earlier" => earlier, "funniest" => earlier["funniest"], "clips" => [])
       expect(data["totals"]).to include("shares" => 0)
+    end
+
+    it "adds the підор messages since the saved ones" do
+      YearRecap.record!(chat, 2026, { "name_calling" => { "until" => "2026-12-24T12:00:00+02:00", "days" => { "2026-05-01" => 3 } } })
+      create(:message, chat: chat, user: olya, content: "підор", created_at: Time.zone.local(2026, 12, 24, 11))
+      create(:message, chat: chat, user: olya, content: "ну підори", created_at: Time.zone.local(2026, 12, 25))
+      create(:message, chat: chat, user: olya, content: "підорожник", created_at: Time.zone.local(2026, 12, 25))
+
+      expect(data["name_calling"]).to include("days" => { "2026-05-01" => 3, "2026-12-25" => 1 }, "everyone" => 1, "pairs" => [])
     end
 
     it "takes nothing from another year or chat" do
