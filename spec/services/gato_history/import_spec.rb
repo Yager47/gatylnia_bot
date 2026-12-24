@@ -14,8 +14,9 @@ RSpec.describe GatoHistory::Import do
   end
 
   def message(text, at:, sender: "555", name: "Петро")
+    @last_message_id = @last_message_id.to_i + 1
     TelegramExport::HtmlParser::Message.new(
-      telegram_message_id: rand(1..1_000_000), sender_id: sender, sender_name: name, sent_at: at, text: text
+      telegram_message_id: @last_message_id, sender_id: sender, sender_name: name, sent_at: at, text: text
     )
   end
 

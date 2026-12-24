@@ -6,9 +6,9 @@ RSpec.describe Camerton::ReleaseSkipper do
   let(:sharer) { create(:user, chats: [ chat ]) }
   let(:now) { Time.zone.parse("2026-12-15 12:00") }
 
-  def shared(title = "Song", by: sharer, message_id: rand(1_000..9_999))
+  def shared(title = "Song", by: sharer, message_id: nil)
     release = create(:release, :resolved, artist: "Artist", title: title)
-    create(:release_share, chat: chat, release: release, user: by, shared_at: now - 1.day, telegram_message_id: message_id)
+    create(:release_share, chat: chat, release: release, user: by, shared_at: now - 1.day, **{ telegram_message_id: message_id }.compact)
     release
   end
 
