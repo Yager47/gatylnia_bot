@@ -24,8 +24,27 @@ RSpec.describe Camerton::ReviewMasker do
     end
   end
 
+  it "sends a song with its album, when that's known" do
+    message = double(content: JSON.generate(text: "▒▒▒"))
+    inputs = []
+    allow(completions).to receive(:create) do |params|
+      inputs << JSON.parse(params[:messages].last[:content])["song"]
+      double(choices: [ double(message: message) ])
+    end
+    song = build(:release, :resolved, artist: "Radiohead", title: "Airbag", album_title: "OK Computer")
+
+    [ song, build(:release, :resolved, artist: "Radiohead", title: "Airbag") ].each do |release|
+      described_class.new(client: client).call(release: release, messages: messages)
+    end
+
+    expect(inputs).to eq([
+      { "artist" => "Radiohead", "title" => "Airbag", "album" => "OK Computer" },
+      { "artist" => "Radiohead", "title" => "Airbag" }
+    ])
+  end
+
   it "tells the model to hide every spelling and to change nothing else" do
-    expect(described_class::PROMPT).to include("transliteration", "band members", "Change nothing else", described_class::MASK)
+    expect(described_class::PROMPT).to include("transliteration", "band members", "the album the song is on", "Change nothing else", described_class::MASK)
   end
 
   it "is nil when OpenAI fails or returns nothing" do

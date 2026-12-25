@@ -11,8 +11,8 @@ require "telegram/bot"
 # share only of the chat pressed in. A list page
 # button (Camerton::ListPages) edits the message to the page pressed, and
 # its chat history row follows, when the presser is who asked for the list.
-# A "вгадай альбом" button (Camerton::GuessAlbum) counts only for the
-# player: an album edits the message to the answer, 🎯 Ще раз posts the next
+# A "вгадай реліз" button (Camerton::GuessRelease) counts only for the
+# player: a release edits the message to the answer, 🎯 Ще раз posts the next
 # round as a new message.
 # Every press is answered, ours or not, so the button stops spinning; a
 # retry's answer comes too late and is only logged.
@@ -39,7 +39,7 @@ class CallbackQueryHandler
 
     release_press = Camerton::ReleaseMenu.press(@query[:data])
     return release_menu(chat, release_press) if release_press
-    return guess(chat) if Camerton::GuessAlbum.ours?(@query[:data])
+    return guess(chat) if Camerton::GuessRelease.ours?(@query[:data])
 
     turn_page(chat)
   end
@@ -123,7 +123,7 @@ class CallbackQueryHandler
   end
 
   def guess(chat)
-    press = Camerton::GuessAlbum.press(chat: chat, user: presser, data: @query[:data])
+    press = Camerton::GuessRelease.press(chat: chat, user: presser, data: @query[:data])
     return false unless press
 
     edit(chat, press.edit) if press.edit
