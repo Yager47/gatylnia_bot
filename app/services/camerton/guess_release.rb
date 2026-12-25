@@ -2,17 +2,20 @@ require "erb"
 require "telegram/bot"
 
 module Camerton
-  # "вгадай альбом": a game for one member. The bot shows another member's
-  # review of an album in this chat, with the names hidden (ReviewMasker),
-  # and six albums from the chat as buttons. Only the player's press counts
-  # (CallbackQueryHandler); it edits the message to the answer, who wrote
-  # the review and the player's tally, and swaps the album buttons for a
-  # 🎯 Ще раз button that starts the next round as a new message.
+  # "вгадай реліз": a game for one member. The bot shows another member's
+  # review of a song or an album in this chat, with the names hidden
+  # (ReviewMasker), and six releases of the same kind from the chat as
+  # buttons. Only the player's press counts (CallbackQueryHandler); it edits
+  # the message to the answer, who wrote the review and the player's tally,
+  # and swaps the release buttons for a 🎯 Ще раз button that starts the next
+  # round as a new message.
   #
-  # A review qualifies when it's of a resolved album, written by someone
-  # else, not shown to this player before, and its replies have at least
-  # MIN_WORDS words, before masking and after.
-  class GuessAlbum
+  # A round's review is picked at random from all that qualify, songs and
+  # albums together. A review qualifies when it's of a resolved release of a
+  # kind the chat has enough options for, written by someone else, not shown
+  # to this player before, and its replies have at least MIN_WORDS words,
+  # before masking and after.
+  class GuessRelease
     MIN_WORDS = 2
     # Reviews to try when masking leaves one too short.
     CANDIDATES = 3
@@ -21,8 +24,14 @@ module Camerton
     CALLBACK_DATA = /\Agg:(\d+):(\d|n)\z/
     NEXT = "n".freeze
 
-    NO_REVIEWS = "Нема відгуків на альбоми, які ти ще не вгадував. Пиши відгуки — буде з чого грати.".freeze
-    NOT_ENOUGH_ALBUMS = "Для гри треба хоча б #{GuessGame::OPTIONS} альбомів у чаті.".freeze
+    # Release kind => [header, question].
+    KIND_TEXTS = {
+      "song" => [ "Вгадай пісню", "Яка це пісня?" ],
+      "album" => [ "Вгадай альбом", "Який це альбом?" ]
+    }.freeze
+
+    NO_REVIEWS = "Нема відгуків, які ти ще не вгадував. Пиши відгуки — буде з чого грати.".freeze
+    NOT_ENOUGH_RELEASES = "Для гри треба хоча б #{GuessGame::OPTIONS} пісень або #{GuessGame::OPTIONS} альбомів у чаті.".freeze
     UNAVAILABLE = "ШІ зараз не відповідає, спробуй трохи пізніше.".freeze
 
     # What a press does: edit the pressed message to `edit` and/or send
@@ -64,7 +73,7 @@ module Camerton
       create_game { |game| game.save! }
     end
 
-    # A press on one of the six albums. The first press is the answer; any
+    # A press on one of the six releases. The first press is the answer; any
     # later one (or a retried update) shows the same result again.
     def answer(game, index)
       chosen_id = game.option_release_ids[index]
@@ -99,10 +108,10 @@ module Camerton
     # is saved (returns false to drop it). The round's message, a String
     # when there's nothing to play, or nil when save dropped it.
     def create_game(&save)
-      albums = chat_albums
-      return NOT_ENOUGH_ALBUMS if albums.count < GuessGame::OPTIONS
+      kinds = playable_kinds
+      return NOT_ENOUGH_RELEASES if kinds.empty?
 
-      candidates = candidate_reviews.to_a
+      candidates = candidate_reviews(kinds).to_a
       return NO_REVIEWS if candidates.empty?
 
       candidates.each do |review|
@@ -111,7 +120,7 @@ module Camerton
         next if words(text) < MIN_WORDS
 
         game = @chat.guess_games.build(user: @user, review: review, release: review.release, review_text: text,
-          option_release_ids: options(albums, review.release))
+          option_release_ids: options(review.release))
         return question(game) if save.call(game) != false
         return
       end
@@ -119,16 +128,21 @@ module Camerton
       NO_REVIEWS
     end
 
-    # Albums from this chat (shared or reviewed here) that can be options.
-    def chat_albums
-      albums = Release.album.resolved.where(merged_into_id: nil).where.not(artist: nil)
-      albums.where(id: @chat.release_shares.select(:release_id)).or(albums.where(id: @chat.reviews.select(:release_id)))
+    # Releases from this chat (shared or reviewed here) that can be options.
+    def chat_releases
+      releases = Release.resolved.where(merged_into_id: nil).where.not(artist: nil)
+      releases.where(id: @chat.release_shares.select(:release_id)).or(releases.where(id: @chat.reviews.select(:release_id)))
     end
 
-    # A few random qualifying reviews with their release and replies (three
-    # queries). ORDER BY RANDOM() reads every qualifying review; fine for a
-    # chat's few hundred.
-    def candidate_reviews
+    # The kinds ("song", "album") with enough releases for a round's options.
+    def playable_kinds
+      chat_releases.group(:kind).count.select { |_kind, count| count >= GuessGame::OPTIONS }.keys
+    end
+
+    # A few random qualifying reviews of releases of these kinds, with their
+    # release and replies (three queries). ORDER BY RANDOM() reads every
+    # qualifying review; fine for a chat's few hundred.
+    def candidate_reviews(kinds)
       long_enough = ReviewMessage.joins(:review).where(reviews: { chat_id: @chat.id })
                                  .group(:review_id)
                                  .having("SUM(cardinality(regexp_split_to_array(trim(review_messages.text), '\\s+'))) >= ?", MIN_WORDS)
@@ -136,7 +150,7 @@ module Camerton
       shown = @chat.guess_games.where(user: @user).where.not(review_id: nil).select(:review_id)
 
       @chat.reviews.joins(:release)
-           .merge(Release.album.resolved.where.not(artist: nil))
+           .merge(Release.resolved.where(kind: kinds).where.not(artist: nil))
            .where.not(user_id: @user.id)
            .where.not(id: shown)
            .where(id: long_enough)
@@ -146,8 +160,9 @@ module Camerton
            .includes(:release, :messages)
     end
 
-    def options(albums, answer)
-      others = albums.where.not(id: answer.id).order(Arel.sql("RANDOM()")).limit(GuessGame::OPTIONS - 1).pluck(:id)
+    # The answer and five others of its kind, shuffled.
+    def options(answer)
+      others = chat_releases.where(kind: answer.kind).where.not(id: answer.id).order(Arel.sql("RANDOM()")).limit(GuessGame::OPTIONS - 1).pluck(:id)
       [ answer.id, *others ].shuffle(random: @random)
     end
 
@@ -161,7 +176,7 @@ module Camerton
     end
 
     def question(game)
-      text = [ header(game), quote(game), "Який це альбом?" ].join("\n\n")
+      text = [ header(game), quote(game), KIND_TEXTS.fetch(game.release.kind).last ].join("\n\n")
       buttons = game.options.each_with_index.map { |release, index| button(label(release), game, index) }
       Response::Html.new(text: text, markup: keyboard(buttons.each_slice(2).to_a))
     end
@@ -177,7 +192,7 @@ module Camerton
     end
 
     def header(game)
-      "🎯 <b>Вгадай альбом</b> · грає #{escape(@chat.member_names.first_name(game.user))}"
+      "🎯 <b>#{KIND_TEXTS.fetch(game.release.kind).first}</b> · грає #{escape(@chat.member_names.first_name(game.user))}"
     end
 
     def quote(game)

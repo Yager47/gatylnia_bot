@@ -81,7 +81,7 @@ RSpec.describe "Camerton buttons: menu and list pages", type: :request do
     expect(TelegramUpdate.pluck(:status)).to eq(%w[ignored ignored])
   end
 
-  describe "вгадай альбом" do
+  describe "вгадай реліз" do
     let(:masker) { double("Camerton::ReviewMasker") }
 
     before do
@@ -131,7 +131,16 @@ RSpec.describe "Camerton buttons: menu and list pages", type: :request do
       expect(GuessGame.count).to eq(2)
     end
 
-    it "starts from the command too" do
+    it "starts from the command too, by any of its names" do
+      [ "вгадай реліз", "вгадай" ].each_with_index do |command, index|
+        post_update(message_update(update_id: 30 + index, text: "@test_bot #{command}"))
+      end
+
+      expect(fake_telegram.sent_messages.map { |message| message[:text] }).to all(include("Який це альбом?"))
+      expect(GuessGame.count).to eq(2)
+    end
+
+    it "still starts from the old name" do
       post_update(message_update(update_id: 30, text: "@test_bot вгадай альбом"))
 
       expect(fake_telegram.sent_messages.sole[:text]).to include("Який це альбом?")

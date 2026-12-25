@@ -20,7 +20,7 @@ RSpec.describe Camerton::Menu do
     expect(message.text).to eq("🎚 Камертон — що показати?")
     expect(rows.map(&:size)).to eq([ 2, 2, 2, 2, 2, 2, 2, 1 ])
     expect(rows.first).to eq([ [ "🎧 Шо послухати", "menu:to_listen" ], [ "🔁 Шо переслухати", "menu:relisten" ] ])
-    expect(rows[-2].map(&:first)).to eq([ "🏅 Ачівки", "🎯 Вгадай альбом" ])
+    expect(rows[-2].map(&:first)).to eq([ "🏅 Ачівки", "🎯 Вгадай реліз" ])
     expect(rows.last.map(&:first)).to eq([ "🆘 Рятуй" ])
   end
 

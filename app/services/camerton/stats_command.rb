@@ -7,7 +7,7 @@ module Camerton
   # "що переслухати [альбоми|пісні] [жанр або артист]" (or "шо переслухати"),
   # "жанри", achievements: "ачівки" / "досягнення" and "мої ачівки" /
   # "мої досягнення", "пропусти" (SKIP) in reply to a shared release, and the
-  # game "вгадай альбом" (GuessAlbum).
+  # game "вгадай реліз" (GUESS).
   class StatsCommand
     # Period word => [Time range method, label for the reply header]
     PERIODS = {
@@ -18,6 +18,9 @@ module Camerton
     KINDS = { "альбоми" => "album", "пісні" => "song" }.freeze
 
     SKIP = %w[пропусти пропускаю скіпаю скіп пропуск skip].freeze
+
+    # "вгадай альбом" is the game's old name, from when it had only albums.
+    GUESS = [ "вгадай реліз", "вгадай", "вгадай альбом" ].freeze
 
     RANKING = /\A(топ|дно)(?: (#{KINDS.keys.join('|')}))?(?: за (#{PERIODS.keys.join('|')}))?\z/
     TASTE_MATCH = /\Aсмак з @(\w+)\z/
@@ -37,7 +40,7 @@ module Camerton
     end
 
     # Returns the reply text (a Response::Html for "що послухати", "що
-    # переслухати" and "вгадай альбом", and for "[мої] оцінки [альбоми|пісні] <артист>" a
+    # переслухати" and "вгадай реліз", and for "[мої] оцінки [альбоми|пісні] <артист>" a
     # Response::Batch of them when the list takes more than one message), or
     # nil when the command isn't
     # Camerton's.
@@ -67,7 +70,7 @@ module Camerton
         when "жанри" then Genres.new(chat: @chat).text
         when "ачівки", "досягнення" then Achievements::Overview.new(chat: @chat).text
         when "мої ачівки", "мої досягнення" then Achievements::Personal.new(chat: @chat, user: @user).text
-        when "вгадай альбом" then GuessAlbum.start(chat: @chat, user: @user)
+        when *GUESS then GuessRelease.start(chat: @chat, user: @user)
         when *SKIP then ReleaseSkipper.new(chat: @chat, user: @user, reply_to_message: @reply_to_message).call
         end
       end

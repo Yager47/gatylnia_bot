@@ -1,6 +1,6 @@
 require "rails_helper"
 
-RSpec.describe Camerton::GuessAlbum do
+RSpec.describe Camerton::GuessRelease do
   let(:chat) { create(:chat, camerton_enabled: true) }
   let(:player) { create(:user, first_name: "Сергій", last_name: nil, chats: [ chat ]) }
   let(:petro) { create(:user, first_name: "Петро", last_name: nil, chats: [ chat ]) }
@@ -22,6 +22,14 @@ RSpec.describe Camerton::GuessAlbum do
   def review(release, by: petro, text: long_text, score: 9, summary: "каже, що космос")
     create(:review, chat: chat, release: release, user: by, score: score, summary: summary).tap do |review|
       create(:review_message, review: review, text: text)
+    end
+  end
+
+  def share_songs(count)
+    Array.new(count) do |index|
+      create(:release, :resolved, artist: "Singer #{index}", title: "Song #{index}").tap do |release|
+        create(:release_share, chat: chat, release: release, user: petro)
+      end
     end
   end
 
@@ -66,9 +74,8 @@ RSpec.describe Camerton::GuessAlbum do
       expect(masker).to have_received(:call).with(release: albums.first, messages: chosen.messages.order(:sent_at).to_a)
     end
 
-    it "leaves out the player's own reviews, songs, short reviews, non-reviews and reviews they already had" do
+    it "leaves out the player's own reviews, short reviews, non-reviews and reviews they already had" do
       review(albums[0], by: player)
-      review(create(:release, :resolved, artist: "Song", title: "Song"))
       review(albums[1], text: "топ")
       review(albums[2], score: nil, summary: nil)
       shown = review(albums[3])
@@ -106,11 +113,40 @@ RSpec.describe Camerton::GuessAlbum do
       expect(GuessGame.count).to eq(0)
     end
 
-    it "needs six albums in the chat" do
+    it "shows a song's review with six songs from the chat, the answer among them" do
+      songs = share_songs(6)
+      review(songs.first, text: "Singer 0 це космос")
+
+      html = start
+
+      expect(html.text).to eq(
+        "🎯 <b>Вгадай пісню</b> · грає Сергій\n\n<blockquote>▒▒▒ це космос</blockquote>\n\nЯка це пісня?"
+      )
+      expect(buttons(html).flatten(1).map(&:first)).to match_array((0..5).map { |index| "Singer #{index} — Song #{index}" })
+      expect(GuessGame.sole.option_release_ids).to match_array(songs.map(&:id))
+    end
+
+    it "picks from songs and albums together" do
+      review(share_songs(6).first)
+      review(albums.first)
+
+      2.times { start }
+
+      expect(GuessGame.all.map { |game| game.release.kind }).to contain_exactly("song", "album")
+    end
+
+    it "leaves out a kind the chat has fewer than six of" do
+      review(share_songs(5).first)
+
+      expect(start).to eq(described_class::NO_REVIEWS)
+      expect(masker).not_to have_received(:call)
+    end
+
+    it "needs six songs or six albums in the chat" do
       review(albums.first)
       ReleaseShare.where(release: albums.last(2)).delete_all
 
-      expect(start).to eq(described_class::NOT_ENOUGH_ALBUMS)
+      expect(start).to eq(described_class::NOT_ENOUGH_RELEASES)
       expect(masker).not_to have_received(:call)
     end
   end
@@ -144,6 +180,17 @@ RSpec.describe Camerton::GuessAlbum do
       expect(result.edit.text).to include("❌ Мимо: ти обрав #{wrong.artist} — #{wrong.title}. Це <b>Artist 0 — Album 0</b>.", "Рахунок: 0 з 1")
       expect(buttons(result.edit)).to eq([ [ [ "🎯 Ще раз", "gg:#{game.id}:n" ] ] ])
       expect(game.reload.correct).to be(false)
+    end
+
+    it "asks about a song in a song's round and names it in the answer" do
+      songs = share_songs(6)
+      review(songs.first)
+      start
+      song_game = GuessGame.last
+
+      result = press("gg:#{song_game.id}:#{song_game.option_release_ids.index(songs.first.id)}")
+
+      expect(result.edit.text).to start_with("🎯 <b>Вгадай пісню</b>").and include("✅ Вгадав! Це <b>Singer 0 — Song 0</b>.")
     end
 
     it "keeps the first answer; a later press shows the same result" do

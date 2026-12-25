@@ -1,4 +1,4 @@
-# One round of "вгадай альбом" (Camerton::GuessAlbum). Only the player (user)
+# One round of "вгадай реліз" (Camerton::GuessRelease). Only the player (user)
 # answers it; answered rounds make their tally in the chat.
 class GuessGame < ApplicationRecord
   OPTIONS = 6
