@@ -87,6 +87,14 @@ RSpec.describe Gatylnia::YearRecapBuilder do
     end
   end
 
+  it "counts the words the chat's gatos of the year were logged with" do
+    gato(olya, 5, 1, 9).update!(message: "Сру")
+    gato(petro, 5, 2, 9).update!(message: "сру")
+    gato(petro, 5, 2, 9, in_chat: band).update!(message: "гатю")
+
+    expect(data["gato_words"]).to eq("different" => 1, "top" => [ { "word" => "сру", "total" => 2 } ], "members" => [])
+  end
+
   it "keeps coffee and push-ups apart" do
     activity(:coffee, olya, 11, 1, 9)
     activity(:coffee, olya, 11, 1, 12)

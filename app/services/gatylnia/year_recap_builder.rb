@@ -1,7 +1,8 @@
 module Gatylnia
   # The numbers behind the гатильня's year recap, as plain JSON like
-  # Camerton::YearRecapBuilder's: gatos, coffee, push-ups, жмихкоїни, a few
-  # extra titles and a row per member. Ids only, no names.
+  # Camerton::YearRecapBuilder's: gatos, the words they were logged
+  # with, coffee, push-ups, жмихкоїни, a few extra titles and a row per member.
+  # Ids only, no names.
   #
   # The year is the Kyiv calendar year up to `now`. Жмихкоїни are added up
   # over points_chats: the same people also give them in another chat, and laugh
@@ -51,6 +52,7 @@ module Gatylnia
         "year" => @year,
         "built_at" => @now.iso8601,
         "gatos" => { **gato_timeline.to_h, "record_day" => gato_timeline.record_day },
+        "gato_words" => GatoWords.new(gato_rows.map { |user_id, _at, message| [ user_id, message ] }).to_h,
         "coffee" => activity_section("coffee"),
         "push_ups" => activity_section("push_ups"),
         "points" => points,
@@ -73,8 +75,12 @@ module Gatylnia
       YearRecapWord.new(saved: @saved[key], chats: @points_chats, range: @range, stems: stems, plural: plural).to_h
     end
 
+    def gato_rows
+      @gato_rows ||= @chat.entries.where(created_at: @range).order(:created_at, :id).pluck(:user_id, :created_at, :message)
+    end
+
     def gatos
-      @gatos ||= events(@chat.entries.where(created_at: @range).order(:created_at, :id).pluck(:user_id, :created_at))
+      @gatos ||= events(gato_rows.map { |row| row.first(2) })
     end
 
     def gato_timeline

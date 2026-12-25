@@ -39,6 +39,14 @@ RSpec.describe Gatylnia::YearRecapMessages do
   let(:full) do
     empty.merge(
       "gatos" => section([ row(petro, 730), row(olya, 250), row(ivan, 115) ], since: "2026-01-01", record: olya),
+      "gato_words" => {
+        "different" => 14,
+        "top" => [ { "word" => "покакав", "total" => 1343 }, { "word" => "гатю", "total" => 181 } ],
+        "members" => [
+          { "user_id" => olya.id, "favourite" => "покакав", "share" => 55, "different" => 11 },
+          { "user_id" => petro.id, "favourite" => "гатю", "share" => 25, "different" => 12 }
+        ]
+      },
       "coffee" => section([ row(ivan, 21), row(olya, 2) ], since: "2026-10-12", record: ivan),
       "push_ups" => section([ row(olya, 11) ], since: "2026-10-25", record: olya),
       "points" => {
@@ -75,7 +83,7 @@ RSpec.describe Gatylnia::YearRecapMessages do
     it "keeps the order, Гатун року last before the outro" do
       expect(texts.map { |text| text.lines.first.chomp }).to match([
         start_with("🚽 Гатильня-2026"), start_with("💪"), start_with("☕"), start_with("💰"),
-        start_with("📈"), start_with("🥇"), start_with("📉"), start_with("🎭"), start_with("💩"),
+        start_with("📈"), start_with("🥇"), start_with("📉"), start_with("🎭"), start_with("💩"), start_with("📖"),
         start_with("🚽 <b>Іван (@ivan)"), start_with("🚽 <b>Оля (@olya)"), start_with("🥁"), start_with("🏆💩"), start_with("🎆")
       ])
     end
@@ -238,9 +246,35 @@ RSpec.describe Gatylnia::YearRecapMessages do
       TEXT
     end
 
+    it "writes the words gatos were logged with, favourites without counts" do
+      expect(texts[9]).to eq(<<~TEXT.chomp)
+        📖 <b>Словник гатуна</b>
+        Різних слів за рік: 14
+
+        Найпопулярніші:
+        1. покакав: 1 343
+        2. гатю: 181
+
+        Улюблене слово:
+        Оля: «покакав», 55% гатінь
+        Петро: «гатю», 25% гатінь
+
+        🎓 Найбагатший словник: Петро, 12 різних слів
+      TEXT
+    end
+
+    it "shares the richest vocabulary on a tie, and has only the top without favourites" do
+      full["gato_words"]["members"].each { |member| member["different"] = 3 }
+      expect(texts[9]).to end_with("🎓 Найбагатший словник: Оля, Петро, 3 різні слова")
+
+      full["gato_words"]["members"] = []
+      again = described_class.new(chat: chat, data: full).parts.filter_map { |part| part["text"] }
+      expect(again[9]).to end_with("2. гатю: 181")
+    end
+
     it "has a text card with the jokes per member, the fewest gatos first" do
-      expect(texts[9]).to start_with("🚽 <b>Іван (@ivan), твій 2026</b>\nГатінь: 115").and(end_with("Жмихкоїни: +24 100"))
-      expect(texts[10]).to eq(<<~TEXT.chomp)
+      expect(texts[10]).to start_with("🚽 <b>Іван (@ivan), твій 2026</b>\nГатінь: 115").and(end_with("Жмихкоїни: +24 100"))
+      expect(texts[11]).to eq(<<~TEXT.chomp)
         🚽 <b>Оля (@olya), твій 2026</b>
         Гатінь: 250, рекорд 4 за день (2 березня)
         Найдовша серія гатінь: 16 днів

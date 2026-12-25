@@ -4,15 +4,15 @@ module Gatylnia
   # The гатильня year recap's messages, in the order they go out, as Telegram
   # HTML: intro, who called whom what, маткор, push-ups, coffee, жмихкоїни with the messages that got and
   # lost the most (forwarded), titles, the funniest messages (forwarded),
-  # gatos, an image and a text card per member, Гатун року with their image
-  # card, in 2026 the news about жмихкоїни (Zhmykhcoins::Announcement),
+  # gatos, the words they were logged with, an image and a text card per
+  # member, Гатун року with their image card, in 2026 the news about жмихкоїни (Zhmykhcoins::Announcement),
   # outro. A section with nothing in it is left out. `data` is
   # YearRecapBuilder's with YearRecapAi's lines;
   # `chat` is the chat it was built from, whose members' names and
   # pseudonyms are used. A fixed number of queries however long the recap is.
   #
-  # The gato section doesn't say how many anyone has: the cards do, from the
-  # fewest up to the winner's.
+  # The gato sections don't say how many anyone has (favourite words are in
+  # percent): the cards do, from the fewest up to the winner's.
   class YearRecapMessages
     MONTHS = Camerton::Stats::MONTHS
     # "14 червня", "з травня"
@@ -67,6 +67,7 @@ module Gatylnia
         titles,
         *funniest,
         gatos,
+        gato_words,
         *cards,
         *gatun_of_the_year,
         announcement,
@@ -261,6 +262,21 @@ module Gatylnia
       )
     end
 
+    def gato_words
+      section = @data.fetch("gato_words")
+      return if section["top"].empty?
+
+      members = section["members"]
+      most = members.map { |row| row["different"] }.max
+      richest = members.select { |row| row["different"] == most }
+      blocks(
+        [ "📖 <b>Словник гатуна</b>", "Різних слів за рік: #{number(section['different'])}" ],
+        [ "Найпопулярніші:", *section["top"].map.with_index(1) { |row, place| "#{place}. #{escape(row['word'])}: #{number(row['total'])}" } ],
+        ([ "Улюблене слово:", *members.map { |row| "#{name(row['user_id'])}: «#{escape(row['favourite'])}», #{row['share']}% гатінь" } ] if members.any?),
+        ([ "🎓 Найбагатший словник: #{richest.map { |row| name(row['user_id']) }.join(', ')}, #{different_words(most)}" ] if members.any?)
+      )
+    end
+
     # How much of the year the recap covers.
     def days
       last = [ Time.zone.parse(@data.fetch("built_at")).to_date, Date.new(@year, 12, 31) ].min
@@ -398,6 +414,8 @@ module Gatylnia
     def times(total) = count(total, "раз", "рази", "разів")
 
     def messages_count(total) = count(total, "повідомлення", "повідомлення", "повідомлень")
+
+    def different_words(total) = count(total, "різне слово", "різні слова", "різних слів")
 
     def sets(total) = count(total, "підхід", "підходи", "підходів")
 
