@@ -15,6 +15,7 @@ module Activities
       Decide whether the author says they themselves are drinking coffee now or just drank it today.
       If the message is about someone else drinking coffee (a name or "він/вона/ти"), it is false.
       - coffee: true for "п'ю каву", "випив каву", "перша кава", "друга кава", "кавуся", "заварив еспресо і п'ю".
+        Always true when the message says "була кава": in this chat that's how people report a cup they just had.
         false for wishes or plans ("хочу кави", "піду за кавою"), questions ("хто на каву?"), other people's coffee,
         coffee in general ("кава це ахуєнно", "кава закінчилась"), and words that only look similar.
         Also false for corrections, counts or questions about coffee totals, often addressed to the bot

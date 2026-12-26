@@ -47,6 +47,10 @@ RSpec.describe Activities::CoffeeTextClassifier do
       end
     end
 
+    it "tells the model that «була кава» is always coffee" do
+      expect(described_class::PROMPT).to include('Always true when the message says "була кава"')
+    end
+
     it "tells the model that corrections and questions about totals aren't coffee" do
       expect(described_class::PROMPT).to include("-2 кави за сьогодні", "скільки в мене кав?")
     end
