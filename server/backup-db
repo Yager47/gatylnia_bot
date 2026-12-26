@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Nightly dump of the bot's Postgres to Cloudflare R2, off the server: a dump
+# on the same disk would die with it. Runs on the Hetzner server as root from
+# gatylnia-backup-db.timer (installed as /usr/local/bin/gatylnia-backup-db, see
+# README "Backups"). Settings come from /etc/gatylnia-backup-db.env:
+#   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET
+#   TELEGRAM_BOT_API_TOKEN, ALERT_CHAT_ID: where a failure is reported
+# Old dumps are deleted by the bucket's lifecycle rule, not here.
+set -euo pipefail
+
+container="${DB_CONTAINER:-gatylnia_bot-db}"
+database=gatylnia_bot_production
+name="gatylnia/$(date -u +%Y-%m-%dT%H%MZ).dump"
+
+# A silent cron job is how backups usually stop without anyone noticing, so
+# every failure posts to the chat. The token goes to curl on stdin, not in
+# its arguments, where any process list would show it.
+alert() {
+  curl -sS --max-time 20 -o /dev/null -K - <<EOF || true
+url = "https://api.telegram.org/bot${TELEGRAM_BOT_API_TOKEN:-}/sendMessage"
+data-urlencode = "chat_id=${ALERT_CHAT_ID:-}"
+data-urlencode = "text=⚠️ The nightly gatylnia database backup failed on $(hostname): $1"
+EOF
+}
+trap 'alert "line $LINENO exited with $?"' ERR
+
+# set -u would stop on a missing setting without running the ERR trap.
+for setting in R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET TELEGRAM_BOT_API_TOKEN ALERT_CHAT_ID; do
+  if [[ -z "${!setting:-}" ]]; then
+    alert "${setting} isn't set in /etc/gatylnia-backup-db.env"
+    echo "${setting} isn't set" >&2
+    exit 1
+  fi
+done
+
+dump="$(mktemp /tmp/gatylnia-db-XXXXXX)"
+trap 'rm -f "$dump"' EXIT
+
+# Custom format: compressed, and pg_restore can pick tables out of it.
+# Inside the container pg_dump connects over the local socket, no password.
+docker exec "$container" pg_dump --username gatylnia_bot --format custom "$database" >"$dump"
+
+# An empty or cut-off file would still upload fine; make sure it reads back.
+docker exec -i "$container" pg_restore --list <"$dump" >/dev/null
+
+# rclone reads the remote "r2" from these variables, so there's no config file.
+export RCLONE_CONFIG_R2_TYPE=s3
+export RCLONE_CONFIG_R2_PROVIDER=Cloudflare
+export RCLONE_CONFIG_R2_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID"
+export RCLONE_CONFIG_R2_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY"
+export RCLONE_CONFIG_R2_ENDPOINT="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+# The token may only write objects, so don't try to create the bucket.
+export RCLONE_CONFIG_R2_NO_CHECK_BUCKET=true
+rclone copyto "$dump" "r2:${R2_BUCKET}/${name}"
+
+echo "Uploaded ${name} ($(du -h "$dump" | cut -f1))"

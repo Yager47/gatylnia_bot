@@ -1,0 +1,13 @@
+# Installed as /etc/systemd/system/gatylnia-backup-db.timer. Nightly, away
+# from the bot's 09:00/10:00 Kyiv jobs. Persistent: a run missed while the
+# server was off happens at the next boot.
+[Unit]
+Description=Nightly gatylnia database backup
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 Europe/Kyiv
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

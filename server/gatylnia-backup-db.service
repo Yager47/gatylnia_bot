@@ -1,0 +1,12 @@
+# Installed as /etc/systemd/system/gatylnia-backup-db.service; started by the
+# timer of the same name. Run it by hand: systemctl start gatylnia-backup-db
+[Unit]
+Description=Dump the gatylnia bot's Postgres to Cloudflare R2
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/gatylnia-backup-db.env
+ExecStart=/usr/local/bin/gatylnia-backup-db
