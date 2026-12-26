@@ -1,16 +1,17 @@
 module Gatylnia
   # The default mode's menu (BotMenu): buttons for its commands that take no
   # arguments. A press runs the command through Response::BotCommand for
-  # whoever pressed and posts the answer as a new message; Статистика,
-  # Камінь-ножиці-папір and Видалити turn the menu into a sub-menu first.
+  # whoever pressed, posts the answer as a new message and deletes the menu;
+  # Статистика, Камінь-ножиці-папір and Видалити turn the menu into a
+  # sub-menu first.
   # Accountant mode has only the "coins" screen.
   module Menu
     # What a press does: run `command` (after "@bot"), or ask to confirm the
-    # removal of `remove` or the paid `order`, then show `screen` on the menu
-    # message; each if any. personal: the command's answer doesn't say who
-    # it's about.
-    Press = Data.define(:command, :remove, :order, :screen, :personal) do
-      def initialize(command: nil, remove: nil, order: nil, screen: nil, personal: false)
+    # removal of `remove` or the paid `order`, and close the menu, unless it
+    # `stays`; or show `screen` on the menu message. personal: the command's
+    # answer doesn't say who it's about.
+    Press = Data.define(:command, :remove, :order, :screen, :personal, :stays) do
+      def initialize(command: nil, remove: nil, order: nil, screen: nil, personal: false, stays: false)
         super
       end
     end
@@ -51,11 +52,11 @@ module Gatylnia
         Press.new(screen: key) if [ "start", "main", "coins", "rps", "stats", "remove", *STATS.keys ].include?(key)
       elsif key == "rps" && WEAPONS.key?(option)
         # The menu stays on the weapons for another go.
-        Press.new(command: WEAPONS[option].last, personal: true)
+        Press.new(command: WEAPONS[option].last, personal: true, stays: true)
       elsif STATS.key?(key) && PERIODS.key?(option)
-        Press.new(command: "#{STATS[key].last} за #{PERIODS[option].last}", screen: "main")
+        Press.new(command: "#{STATS[key].last} за #{PERIODS[option].last}")
       elsif key == "remove" && REMOVALS.key?(option)
-        Press.new(remove: option, screen: "main")
+        Press.new(remove: option)
       end
     end
 

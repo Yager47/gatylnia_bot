@@ -142,6 +142,26 @@ RSpec.describe ChatMessenger do
     end
   end
 
+  describe "#delete" do
+    def delete_error(description)
+      response = instance_double(Faraday::Response, status: 400, body: { ok: false, error_code: 400, description: description }.to_json)
+      Telegram::Bot::Exceptions::ResponseError.new(response: response)
+    end
+
+    it "deletes the message" do
+      expect(described_class.new(chat: chat).delete(77)).to be(true)
+      expect(fake_telegram.calls).to eq([ [ :delete_message, { chat_id: chat.telegram_id, message_id: 77 } ] ])
+    end
+
+    it "takes an already deleted message as deleted, and a refusal as not, without raising" do
+      allow(fake_telegram).to receive(:delete_message).and_raise(delete_error("Bad Request: message to delete not found"))
+      expect(described_class.new(chat: chat).delete(77)).to be(true)
+
+      allow(fake_telegram).to receive(:delete_message).and_raise(delete_error("Bad Request: message can't be deleted for everyone"))
+      expect(described_class.new(chat: chat).delete(77)).to be(false)
+    end
+  end
+
   describe "long content" do
     let(:limit) { described_class::MAX_LENGTH }
 

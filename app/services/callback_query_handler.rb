@@ -5,10 +5,10 @@ require "telegram/bot"
 # default mode's menu (Gatylnia::Menu) with its Так/Ні on a removal
 # (Gatylnia::RemovalPrompt) or a paid order (Gatylnia::OrderPrompt), work
 # without Camerton; the rest need it on. A Camerton::Menu button runs its
-# command for the presser and posts the answer as a new message, and may
-# switch the menu message to another screen. A release
-# menu button (Camerton::ReleaseMenu) does the same for its share, the
-# share only of the chat pressed in. A list page
+# command for the presser, posts the answer as a new message and deletes the
+# menu, or switches the menu to another screen; the default mode's menu does
+# the same. A release menu button (Camerton::ReleaseMenu) answers for its
+# share, only one of the chat pressed in, and its menu stays. A list page
 # button (Camerton::ListPages) edits the message to the page pressed, and
 # its chat history row follows, when the presser is who asked for the list.
 # A "вгадай реліз" button (Camerton::GuessRelease) counts only for the
@@ -83,13 +83,15 @@ class CallbackQueryHandler
     run(chat, press.command, personal: press.personal) if press.command
     deliver(chat, Gatylnia::RemovalPrompt.new(chat: chat, user: member(chat)).ask(press.remove)) if press.remove
     deliver(chat, Gatylnia::OrderPrompt.new(chat: chat, user: member(chat)).ask(press.order)) if press.order
-    edit(chat, Gatylnia::Menu.screen(press.screen, chat: chat)) if press.screen
+    return true if press.stays
+
+    press.screen ? edit(chat, Gatylnia::Menu.screen(press.screen, chat: chat)) : close(chat)
     true
   end
 
   def menu(chat, press)
     run(chat, press.command) if press.command
-    edit(chat, Camerton::Menu.screen(press.screen, chat: chat)) if press.screen
+    press.screen ? edit(chat, Camerton::Menu.screen(press.screen, chat: chat)) : close(chat)
     true
   end
 
@@ -152,6 +154,14 @@ class CallbackQueryHandler
     record.save! if record.persisted?
 
     ChatMessenger.new(chat: chat, client: @client).edit(record, parse_mode: "HTML", link_preview: false, reply_markup: html.markup)
+  end
+
+  # Deletes the pressed message, from the chat history too. Done after the
+  # answer is posted, so a press whose answer fails keeps its menu.
+  def close(chat)
+    return unless ChatMessenger.new(chat: chat, client: @client).delete(message[:message_id])
+
+    chat.messages.find_by(telegram_message_id: message[:message_id])&.destroy!
   end
 
   # text: a short note only the presser sees.
