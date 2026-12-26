@@ -9,6 +9,7 @@ class ChatMessenger
   # Edit errors that leave nothing to do: the text is already this, or the
   # message was deleted.
   STALE_EDIT = /message is not modified|message to edit not found/
+  ALREADY_DELETED = /message to delete not found/
 
   def initialize(chat:, client: TelegramClient.build)
     @chat = chat
@@ -73,6 +74,20 @@ class ChatMessenger
     @bot.api.edit_message_text(**params)
   rescue Telegram::Bot::Exceptions::ResponseError => e
     raise unless STALE_EDIT.match?(e.data["description"].to_s)
+  end
+
+  # Deletes a message the bot sent. Returns whether it's gone: Telegram
+  # refuses once it's 48 hours old, unless the bot is an admin who may delete
+  # messages. Never raises on a failed call: it's only tidying up, and
+  # failing the job would undo or repeat what was already answered.
+  def delete(message_id)
+    @bot.api.delete_message(chat_id: @chat.telegram_id, message_id: message_id)
+    true
+  rescue Telegram::Bot::Exceptions::ResponseError, Faraday::Error => e
+    return true if ALREADY_DELETED.match?(e.message)
+
+    Rails.logger.warn("[ChatMessenger] Couldn't delete message #{message_id}: #{e.message}")
+    false
   end
 
   private

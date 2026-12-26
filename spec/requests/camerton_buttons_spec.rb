@@ -19,6 +19,10 @@ RSpec.describe "Camerton buttons: menu and list pages", type: :request do
     })
   end
 
+  def deleted_ids
+    fake_telegram.calls.filter_map { |name, params| params[:message_id] if name == :delete_message }
+  end
+
   def keyboard(params)
     params[:reply_markup].inline_keyboard.first.map(&:callback_data)
   end
@@ -148,7 +152,7 @@ RSpec.describe "Camerton buttons: menu and list pages", type: :request do
   end
 
   describe "menu" do
-    it "posts the menu for /menu, opens a list's sub-menu, and runs the pick for the presser as a new message" do
+    it "posts the menu for /menu, opens a list's sub-menu, runs the pick for the presser as a new message and deletes the menu" do
       post_update(command_update("/menu", update_id: 10))
       menu = fake_telegram.sent_messages.sole
       menu_id = chat.messages.assistant.sole.telegram_message_id
@@ -163,6 +167,8 @@ RSpec.describe "Camerton buttons: menu and list pages", type: :request do
       expect(submenu).to include(message_id: menu_id, text: "🎧 Шо послухати — які саме?")
       expect(submenu[:reply_markup].inline_keyboard[2].first.callback_data).to eq("menu:to_listen:genres")
 
+      expect(deleted_ids).to be_empty
+
       press("menu:to_listen:all", update_id: 12, message_id: menu_id, from: olya)
 
       answer = fake_telegram.sent_messages.last
@@ -171,8 +177,9 @@ RSpec.describe "Camerton buttons: menu and list pages", type: :request do
       expect(answer[:reply_markup].inline_keyboard.first.map(&:callback_data)).to eq([ "pl:#{PagedList.sole.id}:1" ])
       expect(PagedList.sole.requested_by.telegram_id).to eq("777")
       expect(chat.users.find_by(telegram_id: "777")).to be_present
-      expect(fake_telegram.edited_messages.last).to include(message_id: menu_id, text: "🎚 Камертон — що показати?")
-      expect(chat.messages.find_by!(telegram_message_id: menu_id).content).to eq("🎚 Камертон — що показати?")
+      expect(fake_telegram.edited_messages.size).to eq(1)
+      expect(fake_telegram.calls.last).to eq([ :delete_message, { chat_id: "-1001234567890", message_id: menu_id } ])
+      expect(chat.messages.find_by(telegram_message_id: menu_id)).to be_nil
     end
 
     it "opens the genres screen and runs the list for the genre pressed" do
@@ -187,7 +194,7 @@ RSpec.describe "Camerton buttons: menu and list pages", type: :request do
       press(genres[:reply_markup].inline_keyboard.first.first.callback_data, update_id: 18, message_id: 5)
 
       expect(fake_telegram.sent_messages.sole[:text]).to include("Artist — R").and include("jazz")
-      expect(fake_telegram.edited_messages.last[:text]).to eq("🎚 Камертон — що показати?")
+      expect(deleted_ids).to eq([ 5 ])
     end
 
     it "opens Топ's sub-menu and runs the filtered ranking" do
@@ -198,14 +205,26 @@ RSpec.describe "Camerton buttons: menu and list pages", type: :request do
       press("menu:top:week", update_id: 16, message_id: 5)
 
       expect(fake_telegram.sent_messages.sole[:text]).to include("поточний тиждень")
-      expect(fake_telegram.edited_messages.last[:text]).to eq("🎚 Камертон — що показати?")
+      expect(deleted_ids).to eq([ 5 ])
     end
 
-    it "runs a plain button without touching the menu" do
+    it "runs a plain button and deletes the menu" do
       press("menu:stats", update_id: 14, message_id: 5)
 
       expect(fake_telegram.sent_messages.sole[:text]).to start_with("📊 Статистика Камертона:")
       expect(fake_telegram.edited_messages).to be_empty
+      expect(deleted_ids).to eq([ 5 ])
+    end
+
+    it "still answers, once, and keeps the menu when Telegram won't delete it" do
+      menu = create(:message, chat: chat, role: :assistant, telegram_message_id: 5)
+      allow(fake_telegram).to receive(:delete_message).and_raise(Faraday::TimeoutError)
+
+      press("menu:stats", update_id: 14, message_id: 5)
+
+      expect(fake_telegram.sent_messages.size).to eq(1)
+      expect(TelegramUpdate.sole.status).to eq("processed")
+      expect(Message.exists?(menu.id)).to be(true)
     end
 
     it "answers Рятуй with the help as a new message" do
@@ -238,6 +257,7 @@ RSpec.describe "Camerton buttons: menu and list pages", type: :request do
         expect(ReleaseSkip.sole.user.telegram_id).to eq("777")
         expect(fake_telegram.sent_messages.size).to eq(3)
         expect(fake_telegram.edited_messages).to be_empty
+        expect(deleted_ids).to be_empty
       end
 
       it "opens the artist's screen on the menu, runs a pick as a new message and turns the menu back" do

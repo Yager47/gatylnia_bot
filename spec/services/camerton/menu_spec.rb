@@ -72,7 +72,7 @@ RSpec.describe Camerton::Menu do
 
       expect(described_class.press("menu:to_listen:genres")).to eq(described_class::Press.new(command: nil, screen: "to_listen:genres"))
       press = described_class.press("menu:relisten:g#{hash('Folk, World, & Country')}", chat: chat)
-      expect(press).to eq(described_class::Press.new(command: "що переслухати folk, world, & country", screen: "main"))
+      expect(press).to eq(described_class::Press.new(command: "що переслухати folk, world, & country", screen: nil))
       expect(answers?(press.command)).to be(true)
     end
 
@@ -112,7 +112,7 @@ RSpec.describe Camerton::Menu do
     expect(data.map(&:bytesize).max).to be <= 64
   end
 
-  it "runs a plain button's command, leaving the menu as it is" do
+  it "runs a plain button's command, with no screen to show next" do
     expect(described_class.press("menu:stats")).to eq(described_class::Press.new(command: "статистика", screen: nil))
   end
 
@@ -122,12 +122,12 @@ RSpec.describe Camerton::Menu do
     expect(described_class.press("menu:main")).to eq(described_class::Press.new(command: nil, screen: "main"))
   end
 
-  it "runs a sub-menu's filtered list and turns the menu back to the main screen" do
-    expect(described_class.press("menu:to_listen:all")).to eq(described_class::Press.new(command: "що послухати", screen: "main"))
+  it "runs a sub-menu's filtered list, with no screen to show next" do
+    expect(described_class.press("menu:to_listen:all")).to eq(described_class::Press.new(command: "що послухати", screen: nil))
     expect(described_class.press("menu:to_listen:song").command).to eq("що послухати пісні")
-    expect(described_class.press("menu:relisten:album")).to eq(described_class::Press.new(command: "що переслухати альбоми", screen: "main"))
-    expect(described_class.press("menu:top:album")).to eq(described_class::Press.new(command: "топ альбоми", screen: "main"))
-    expect(described_class.press("menu:bottom:month")).to eq(described_class::Press.new(command: "дно за місяць", screen: "main"))
+    expect(described_class.press("menu:relisten:album")).to eq(described_class::Press.new(command: "що переслухати альбоми", screen: nil))
+    expect(described_class.press("menu:top:album")).to eq(described_class::Press.new(command: "топ альбоми", screen: nil))
+    expect(described_class.press("menu:bottom:month")).to eq(described_class::Press.new(command: "дно за місяць", screen: nil))
     expect(described_class.press("menu:top")).to eq(described_class::Press.new(command: nil, screen: "top"))
   end
 

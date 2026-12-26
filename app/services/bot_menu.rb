@@ -8,7 +8,8 @@ require "telegram/bot"
 #   accountant mode alone      - the жмихкоїни screen
 # A menu is one message that turns into other screens when pressed
 # (CallbackQueryHandler), so everyone sees the screen whoever pressed last
-# left it on.
+# left it on. It's deleted once a command is picked, except
+# rock-paper-scissors, which stays for another go.
 module BotMenu
   START_DATA = "gm:start".freeze
   TEXT = "Що відкрити?".freeze

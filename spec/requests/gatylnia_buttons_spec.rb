@@ -7,7 +7,8 @@ RSpec.describe "Гатильня menu buttons", type: :request do
 
   before { travel_to Time.zone.local(2026, 12, 23, 18) }
 
-  def press(data, from: petro, message_id: 1001)
+  # The menu's message id; the fake client numbers what the bot sends from 1001.
+  def press(data, from: petro, message_id: 500)
     @update_id = @update_id.to_i + 1
     payload = {
       update_id: @update_id,
@@ -25,6 +26,8 @@ RSpec.describe "Гатильня menu buttons", type: :request do
 
   def edited = fake_telegram.edited_messages.last
 
+  def deleted_ids = fake_telegram.calls.filter_map { |name, params| params[:message_id] if name == :delete_message }
+
   def toast = fake_telegram.calls.reverse.find { |name, _| name == :answer_callback_query }.last[:text]
 
   it "plays rock-paper-scissors for whoever pressed, naming them, and stays open for another go" do
@@ -35,14 +38,16 @@ RSpec.describe "Гатильня menu buttons", type: :request do
     expect(sent[:text]).to start_with("Ольга: ")
     expect(fake_telegram.edited_messages.size).to eq(1)
     expect(Point.where.not(user: olga)).to be_empty
+    expect(deleted_ids).to be_empty
   end
 
-  it "answers the stats picked and returns to the main menu" do
+  it "answers the stats picked and deletes the menu" do
     create(:entry, chat: chat, user: olga)
     press("gm:gato:day")
 
     expect(sent[:text]).to eq("Сьогоднішні гатуни:\n\nОльга: 1")
-    expect(edited[:text]).to eq("🚽 Гатильня — що робимо?")
+    expect(fake_telegram.edited_messages).to be_empty
+    expect(deleted_ids).to eq([ 500 ])
   end
 
   describe "removing a gato" do
@@ -52,6 +57,7 @@ RSpec.describe "Гатильня menu buttons", type: :request do
 
     it "asks first, naming the time, and removes that very one on Так" do
       expect(sent[:text]).to eq("Петро, видалити твоє гатіння (сьогодні о 14:20)?")
+      expect(deleted_ids).to eq([ 500 ])
       newer = create(:entry, chat: chat, user: petro)
       yes = sent[:reply_markup].inline_keyboard.first.first
 
@@ -114,6 +120,7 @@ RSpec.describe "Гатильня menu buttons", type: :request do
     it "asks first, then writes and charges once however often Так is pressed" do
       press("gm:anecdote")
       expect(sent[:text]).to eq("Петро, анекдот за 50 жмихкоїнів. Точно?")
+      expect(deleted_ids).to eq([ 500 ])
       expect(balance).to eq(200)
       yes, no = sent[:reply_markup].inline_keyboard.first.map(&:callback_data)
       prompt_id = chat.messages.assistant.last.telegram_message_id

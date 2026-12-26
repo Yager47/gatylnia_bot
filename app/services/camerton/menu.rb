@@ -6,11 +6,12 @@ module Camerton
   # (see BotMenu for one in default mode) posts a message with a button for each command that takes no arguments.
   # A press (CallbackQueryHandler) runs that command through
   # Response::BotCommand for whoever pressed, as if they had typed "@bot
-  # <command>", and posts the answer as a new message. Anyone may press.
+  # <command>", posts the answer as a new message and deletes the menu.
+  # Anyone may press.
   #
   # "Шо послухати" and "Шо переслухати" instead turn the menu message into
-  # their sub-menu: Усе, Пісні, Альбоми, which run the list and turn the
-  # menu back; 🎸 Жанри, a screen with the chat's Discogs genres (Genres),
+  # their sub-menu: Усе, Пісні, Альбоми, which run the list; 🎸 Жанри, a
+  # screen with the chat's Discogs genres (Genres),
   # the most releases first, each running the list for that genre; and
   # « Назад. Styles and artists are typed ("шо послухати coltrane"). "Топ"
   # and "Дно" open one too: Усе,
@@ -18,8 +19,8 @@ module Camerton
   # like "топ альбоми за місяць" is still typed). It's one message, so
   # everyone sees the screen whoever pressed last left it on.
   module Menu
-    # What a press does: run `command` (after "@bot"), if any, then show
-    # `screen` on the menu message, if any.
+    # What a press does: run `command` (after "@bot") and close the menu, or
+    # show `screen` on the menu message. One of the two is nil.
     Press = Data.define(:command, :screen)
 
     MAIN = "main".freeze
@@ -113,9 +114,9 @@ module Camerton
         Press.new(command: nil, screen: "#{key}#{GENRES}")
       elsif WITH_GENRES.include?(key) && (genre_match = GENRE_FILTER.match(filter))
         genre = chat && genre_names(chat).find { |name| genre_hash(name) == genre_match[1] }
-        Press.new(command: "#{BUTTONS[key].last} #{genre.downcase}", screen: MAIN) if genre
+        Press.new(command: "#{BUTTONS[key].last} #{genre.downcase}", screen: nil) if genre
       elsif SUBMENUS.include?(key) && FILTERS[key].key?(filter)
-        Press.new(command: [ BUTTONS[key].last, FILTERS[key][filter].last ].compact.join(" "), screen: MAIN)
+        Press.new(command: [ BUTTONS[key].last, FILTERS[key][filter].last ].compact.join(" "), screen: nil)
       elsif BUTTONS.key?(key) && filter.nil?
         Press.new(command: BUTTONS[key].last, screen: nil)
       end

@@ -61,6 +61,11 @@ class FakeTelegramClient
     true
   end
 
+  def delete_message(**params)
+    @calls << [ :delete_message, params ]
+    true
+  end
+
   # file_path is the location to download from (https://core.telegram.org/bots/api#getfile).
   TelegramFile = Struct.new(:file_path, keyword_init: true)
 
