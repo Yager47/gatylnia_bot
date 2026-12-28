@@ -50,6 +50,42 @@ namespace :camerton do
     report.skipped.each { |reason, names| puts "Skipped #{reason} (#{names.size}): #{names.join('; ')}" }
   end
 
+  # Adds releases and reviews from another chat to the guessing game of the
+  # chat, hidden from everything else. FILE is a JSON array, its format in
+  # Camerton::GuessArchiveImport. Silent; dry run unless DRY_RUN=0.
+  #
+  #   bin/rails camerton:import_guess_archive FILE=tmp/guess_archive.json CHAT_ID=-1004499357183
+  desc "Import releases and reviews only for the guessing game (as JSON)"
+  task import_guess_archive: :environment do
+    chat = Chat.find_by!(telegram_id: ENV.fetch("CHAT_ID"))
+    dry_run = ENV.fetch("DRY_RUN", "1") != "0"
+    entries = JSON.parse(File.read(ENV.fetch("FILE")))
+
+    report = Camerton::GuessArchiveImport.new(chat: chat, entries: entries, dry_run: dry_run).call
+
+    puts "#{dry_run ? 'DRY RUN, nothing written' : 'Done'}: #{entries.size} releases for the game in #{chat.title.inspect}"
+    puts "New: #{report.releases} releases, #{report.reviews} reviews"
+    report.skipped.each { |reason, names| puts "Skipped #{reason} (#{names.size}): #{names.join('; ')}" }
+  end
+
+  # Asks the AI which old reviews without a score or summary still make a
+  # round of the guessing game. One AI call each. Safe to stop and run
+  # again. Dry run unless DRY_RUN=0.
+  #
+  #   bin/rails camerton:mark_guessable DRY_RUN=0
+  desc "Mark old non-reviews that still suit the guessing game"
+  task mark_guessable: :environment do
+    $stdout.sync = true # see discogs_backfill
+    if ENV.fetch("DRY_RUN", "1") != "0"
+      puts "DRY RUN, nothing asked: #{Camerton::GuessableBackfill.reviews.count} reviews to ask about"
+      next
+    end
+
+    marked = Hash.new(0)
+    Camerton::GuessableBackfill.new.call { |review| marked[review.guessable] += 1 }
+    puts "Done: #{marked[true]} suit the game, #{marked[false]} don't"
+  end
+
   # Adds Discogs genres, styles, year and album to releases never checked
   # (imported ones), and with RECHECK_UNMATCHED=1 also to those checked with
   # no match. Paced to the rate limit: about 10 seconds a release, 4 with
