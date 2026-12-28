@@ -16,6 +16,12 @@ class Chat < ApplicationRecord
   has_many :year_recaps, dependent: :destroy
   has_many :year_recap_deliveries, dependent: :destroy
 
+  # Hidden chats that only feed this chat's "вгадай реліз" with releases and
+  # reviews from elsewhere (Camerton::GuessArchiveImport). Everything else
+  # reads one chat's own shares and reviews, so it never sees theirs.
+  belongs_to :guess_archive_for, class_name: "Chat", optional: true
+  has_many :guess_archives, class_name: "Chat", foreign_key: :guess_archive_for_id, inverse_of: :guess_archive_for, dependent: :destroy
+
   enum :mode, {
     default: 0,
     accountant: 1,

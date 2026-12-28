@@ -1,8 +1,13 @@
 module Camerton
   # Reads everything one member said about a release: whether it's a review,
-  # the score they wrote (never one guessed from their words) and a summary.
+  # the score they wrote (never one guessed from their words), a summary, and
+  # whether their words are worth a round of "вгадай реліз" (GuessRelease).
   class FeedbackAnalyzer
-    Result = Data.define(:review, :score, :summary)
+    Result = Data.define(:review, :score, :summary, :guessable) do
+      def initialize(guessable: false, **attributes)
+        super
+      end
+    end
 
     MODEL = OpenAiClient::CHAT_MODEL
 
@@ -25,16 +30,23 @@ module Camerton
         Example: replies "о, нарешті скинув", "приспів топ, але інтро якесь затягнуте. ти завтра будеш?" →
         каже, що приспів топ, але інтро якесь затягнуте.
         Empty when review is false, and when they only gave a rating with no words about the music ("8", "7/10").
+      - guessable: for a game where their friends read the replies and guess the release.
+        true if at least one reply reacts to this release in any way: how it sounds or feels, its cover, name or lyrics,
+        what or who it reminds them of, a joke or a question about it ("обкладинка просто жах", "це для кого музика?").
+        This can be true when review is false.
+        false if the replies are only a bare rating, laughter or thanks, a promise to listen later ("скоро послухаю"),
+        "did you listen?", a pointer to another track, or talk about something else.
     TEXT
 
     SCHEMA = {
       type: "object",
       additionalProperties: false,
-      required: %w[review score summary],
+      required: %w[review score summary guessable],
       properties: {
         review: { type: "boolean" },
         score: { type: %w[integer null] },
-        summary: { type: "string" }
+        summary: { type: "string" },
+        guessable: { type: "boolean" }
       }
     }.freeze
 
@@ -52,9 +64,10 @@ module Camerton
       )
       verdict = JSON.parse(response.choices[0].message.content)
 
-      return Result.new(review: false, score: nil, summary: nil) unless verdict["review"]
+      guessable = verdict["guessable"] == true
+      return Result.new(review: false, score: nil, summary: nil, guessable: guessable) unless verdict["review"]
 
-      Result.new(review: true, score: verdict["score"]&.clamp(1, 10), summary: verdict["summary"].strip.presence)
+      Result.new(review: true, score: verdict["score"]&.clamp(1, 10), summary: verdict["summary"].strip.presence, guessable: guessable)
     end
 
     private

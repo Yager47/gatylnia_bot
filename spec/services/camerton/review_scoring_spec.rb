@@ -164,6 +164,16 @@ RSpec.describe Camerton::ReviewScoring do
     end
   end
 
+  it "marks a non-review that suits the guessing game, without reacting to it as a review" do
+    create(:review_message, review: review, text: "обкладинка просто жах")
+    allow(analyzer).to receive(:call)
+      .and_return(Camerton::FeedbackAnalyzer::Result.new(review: false, score: nil, summary: nil, guessable: true))
+
+    described_class.new(review, analyzer: analyzer).call
+
+    expect(review.reload).to have_attributes(score: nil, summary: nil, guessable: true)
+  end
+
   it "doesn't ask the model about a review without messages" do
     allow(analyzer).to receive(:call)
 
