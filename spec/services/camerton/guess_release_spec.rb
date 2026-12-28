@@ -116,6 +116,20 @@ RSpec.describe Camerton::GuessRelease do
       expect(start).to eq(described_class::NO_REVIEWS)
     end
 
+    it "keeps an archive out of every other chat's game, as reviews and as options" do
+      archive = create(:chat, guess_archive_for: create(:chat, camerton_enabled: true))
+      hidden = Array.new(6) { |index| create(:release, :resolved, :album, artist: "Hidden #{index}", title: "Archived #{index}") }
+      hidden.each { |release| create(:release_share, chat: archive, release: release, user: petro) }
+      other = create(:review, chat: archive, release: hidden.first, user: petro, guessable: true)
+      create(:review_message, review: other, text: "мов з підвалу")
+
+      expect(start).to eq(described_class::NO_REVIEWS)
+
+      review(albums.first)
+      start
+      expect(GuessGame.sole.option_release_ids & hidden.map(&:id)).to be_empty
+    end
+
     it "gives other players the review someone else already had" do
       shown = review(albums[3])
       create(:guess_game, chat: chat, user: player, review: shown, release: albums[3], option_release_ids: albums.first(6).map(&:id))
