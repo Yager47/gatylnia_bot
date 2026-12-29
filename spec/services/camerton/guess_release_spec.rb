@@ -91,6 +91,45 @@ RSpec.describe Camerton::GuessRelease do
       expect(start.text).to include("топ альбом")
     end
 
+    it "takes a reply that isn't about the music when it's guessable" do
+      review(albums.first, text: "обкладинка просто жах", score: nil, summary: nil).update!(guessable: true)
+
+      expect(start.text).to include("обкладинка просто жах")
+    end
+
+    it "leaves out a reply the AI found not guessable" do
+      review(albums.first, text: "скоро послухаю", score: nil, summary: nil).update!(guessable: false)
+
+      expect(start).to eq(described_class::NO_REVIEWS)
+    end
+
+    it "uses the reviews and releases of the chat's hidden archive, but not of other chats" do
+      archive = create(:chat, guess_archive_for: chat)
+      hidden = create(:release, :resolved, :album, artist: "Hidden", title: "Archived")
+      [ archive, create(:chat) ].zip([ hidden, albums.first ]).each do |other_chat, release|
+        other = create(:review, chat: other_chat, release: release, user: petro, guessable: true)
+        create(:review_message, review: other, text: "#{release.artist} мов з підвалу")
+      end
+
+      expect(start.text).to include("▒▒▒ мов з підвалу")
+      expect(GuessGame.sole).to have_attributes(chat: chat, release: hidden)
+      expect(start).to eq(described_class::NO_REVIEWS)
+    end
+
+    it "keeps an archive out of every other chat's game, as reviews and as options" do
+      archive = create(:chat, guess_archive_for: create(:chat, camerton_enabled: true))
+      hidden = Array.new(6) { |index| create(:release, :resolved, :album, artist: "Hidden #{index}", title: "Archived #{index}") }
+      hidden.each { |release| create(:release_share, chat: archive, release: release, user: petro) }
+      other = create(:review, chat: archive, release: hidden.first, user: petro, guessable: true)
+      create(:review_message, review: other, text: "мов з підвалу")
+
+      expect(start).to eq(described_class::NO_REVIEWS)
+
+      review(albums.first)
+      start
+      expect(GuessGame.sole.option_release_ids & hidden.map(&:id)).to be_empty
+    end
+
     it "gives other players the review someone else already had" do
       shown = review(albums[3])
       create(:guess_game, chat: chat, user: player, review: shown, release: albums[3], option_release_ids: albums.first(6).map(&:id))

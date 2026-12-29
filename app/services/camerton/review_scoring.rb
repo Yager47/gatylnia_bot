@@ -23,7 +23,8 @@ module Camerton
 
       previous_score = @review.score
       Review.transaction do
-        @review.update!(score: result.score || previous_score, summary: result.summary, scored_at: Time.current)
+        @review.update!(score: result.score || previous_score, summary: result.summary, guessable: result.guessable,
+          scored_at: Time.current)
         record_change(previous_score)
       end
       # Even with the score unchanged: a new message can make the review

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_22_170000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_28_120100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -85,6 +85,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_170000) do
     t.boolean "notes_enabled", default: false, null: false
     t.datetime "supergroup_since"
     t.date "points_summary_sent_on"
+    t.bigint "guess_archive_for_id"
+    t.index ["guess_archive_for_id"], name: "index_chats_on_guess_archive_for_id"
     t.index ["telegram_id"], name: "index_chats_on_telegram_id", unique: true
   end
 
@@ -270,6 +272,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_170000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.integer "source", default: 0, null: false
+    t.boolean "guessable"
     t.index ["chat_id", "release_id", "user_id"], name: "index_reviews_on_chat_id_and_release_id_and_user_id", unique: true
     t.index ["release_id"], name: "index_reviews_on_release_id"
     t.index ["user_id"], name: "index_reviews_on_user_id"
@@ -461,6 +464,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_170000) do
   add_foreign_key "audio_tracks", "users"
   add_foreign_key "chat_users", "chats"
   add_foreign_key "chat_users", "users"
+  add_foreign_key "chats", "chats", column: "guess_archive_for_id"
   add_foreign_key "duels", "chats"
   add_foreign_key "duels", "users", column: "challenger_id"
   add_foreign_key "duels", "users", column: "opponent_id"

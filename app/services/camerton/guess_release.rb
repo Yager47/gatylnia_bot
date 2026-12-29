@@ -14,7 +14,11 @@ module Camerton
   # albums together. A review qualifies when it's of a resolved release of a
   # kind the chat has enough options for, written by someone else, not shown
   # to this player before, and its replies have at least MIN_WORDS words,
-  # before masking and after.
+  # before masking and after. It needn't be about the sound: a joke about
+  # the cover will do (Review#guessable).
+  #
+  # Reviews and releases come from the chat and its hidden archives
+  # (Chat#guess_archives), which only this game reads.
   class GuessRelease
     MIN_WORDS = 2
     # Reviews to try when masking leaves one too short.
@@ -128,10 +132,16 @@ module Camerton
       NO_REVIEWS
     end
 
-    # Releases from this chat (shared or reviewed here) that can be options.
+    # The chat and its hidden archives.
+    def source_chat_ids
+      @source_chat_ids ||= [ @chat.id, *@chat.guess_archives.ids ]
+    end
+
+    # Releases shared or reviewed in the source chats, that can be options.
     def chat_releases
       releases = Release.resolved.where(merged_into_id: nil).where.not(artist: nil)
-      releases.where(id: @chat.release_shares.select(:release_id)).or(releases.where(id: @chat.reviews.select(:release_id)))
+      releases.where(id: ReleaseShare.where(chat_id: source_chat_ids).select(:release_id))
+        .or(releases.where(id: Review.where(chat_id: source_chat_ids).select(:release_id)))
     end
 
     # The kinds ("song", "album") with enough releases for a round's options.
@@ -143,18 +153,18 @@ module Camerton
     # release and replies (three queries). ORDER BY RANDOM() reads every
     # qualifying review; fine for a chat's few hundred.
     def candidate_reviews(kinds)
-      long_enough = ReviewMessage.joins(:review).where(reviews: { chat_id: @chat.id })
+      long_enough = ReviewMessage.joins(:review).where(reviews: { chat_id: source_chat_ids })
                                  .group(:review_id)
                                  .having("SUM(cardinality(regexp_split_to_array(trim(review_messages.text), '\\s+'))) >= ?", MIN_WORDS)
                                  .select(:review_id)
       shown = @chat.guess_games.where(user: @user).where.not(review_id: nil).select(:review_id)
 
-      @chat.reviews.joins(:release)
+      Review.where(chat_id: source_chat_ids).joins(:release)
            .merge(Release.resolved.where(kind: kinds).where.not(artist: nil))
            .where.not(user_id: @user.id)
            .where.not(id: shown)
            .where(id: long_enough)
-           .where("reviews.score IS NOT NULL OR reviews.summary IS NOT NULL")
+           .where("reviews.score IS NOT NULL OR reviews.summary IS NOT NULL OR reviews.guessable")
            .order(Arel.sql("RANDOM()"))
            .limit(CANDIDATES)
            .includes(:release, :messages)

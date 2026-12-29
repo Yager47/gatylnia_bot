@@ -42,6 +42,12 @@ RSpec.describe Camerton::FeedbackAnalyzer do
     expect(analyze).to eq(described_class::Result.new(review: false, score: nil, summary: nil))
   end
 
+  it "says when the replies suit the guessing game, even if they aren't a review" do
+    model_returns(review: false, score: nil, summary: "", guessable: true)
+
+    expect(analyze).to eq(described_class::Result.new(review: false, score: nil, summary: nil, guessable: true))
+  end
+
   it "keeps the summary of a review without a written score" do
     model_returns(review: true, score: nil, summary: "каже, що приспів топ")
 
