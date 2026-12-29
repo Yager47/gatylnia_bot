@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Runs before every Kamal build (deploy, redeploy, build push). .kamal/secrets
+# turns an unset variable into an empty value, and the app would boot with an
+# empty bot token or database password, so stop here instead.
+set -euo pipefail
+
+required=(
+  POSTGRES_PASSWORD
+  TELEGRAM_BOT_API_TOKEN
+  TELEGRAM_WEBHOOK_SECRET
+  BOT_USERNAME
+  OPENAI_API_KEY
+  DISCOGS_TOKEN
+  YEAR_RECAP_OWNER_ID
+)
+
+missing=()
+for name in "${required[@]}"; do
+  [[ -n "${!name:-}" ]] || missing+=("$name")
+done
+[[ -s config/master.key ]] || missing+=("config/master.key")
+
+if ((${#missing[@]})); then
+  echo "Missing deploy secrets: ${missing[*]}" >&2
+  echo "Load them first (README, Deployment): set -a; source ~/.config/gatylnia_bot/kamal.env; set +a" >&2
+  exit 1
+fi
